@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const phaseOne = [
   "Masters: makes, models, variants, one insurer list, parts and labour",
   "Customers and vehicles with mandatory VIN",
@@ -15,6 +17,9 @@ export default function Home() {
         <p className="text-zinc-600 dark:text-zinc-400">
           Every job card is tied to a VIN, so estimates, approvals and service history build on real data.
         </p>
+        <Link href="/login" className="mt-2 w-fit rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-white dark:text-zinc-900">
+          Staff sign in
+        </Link>
       </header>
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Phase 1: core workshop</h2>

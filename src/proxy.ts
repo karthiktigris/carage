@@ -1,7 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// Refreshes the Supabase session cookie on each request.
+const STAFF_PATHS = ["/dashboard", "/team"];
+
+// Refreshes the Supabase session cookie on each request, sends signed-out
+// visitors of staff pages to sign-in, and signed-in visitors of /login on.
+// Pages still check the user themselves (src/lib/auth/dal.ts); the database
+// enforces access with row-level security.
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -20,8 +25,24 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const path = request.nextUrl.pathname;
+  const isStaffPath = STAFF_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
+  if (!user && isStaffPath) return redirectKeepingCookies(request, response, "/login");
+  if (user && path === "/login") return redirectKeepingCookies(request, response, "/dashboard");
   return response;
+}
+
+function redirectKeepingCookies(request: NextRequest, response: NextResponse, pathname: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  url.search = "";
+  const redirect = NextResponse.redirect(url);
+  for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+  return redirect;
 }
 
 export const config = {

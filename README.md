@@ -24,8 +24,9 @@ npm run dev
 | --- | --- |
 | `npm run dev` / `build` | Next.js dev server / production build |
 | `npm run lint`, `npm run typecheck`, `npm test` | ESLint, TypeScript, Vitest |
-| `npm run db:test` | Applies every migration to a scratch Postgres (`DATABASE_URL`) and runs the SQL tests for tenant isolation and mandatory VIN |
+| `npm run db:test` | Applies every migration to a scratch Postgres (`DATABASE_URL`) and runs the SQL tests for tenant isolation, mandatory VIN, roles and network history |
 | `npm run import:okmechanic` | Imports the cleaned OKMechanic export (see below) |
+| `npm run grant-access` | Gives the first owner of an outlet access, or sets up a network and its head office (see Sign-in) |
 
 ## Database
 
@@ -40,10 +41,11 @@ Migrations live in `supabase/migrations/` and are plain SQL, applied in filename
 | `…05_billing_and_imports` | Invoices, payments, import runs and import issues |
 | `…06_rls` | Row-level security on every table |
 | `…07_reference_data` | Indian car makes with common misspellings; general insurers with alias spellings |
+| `20261220…01_auth_roles` | Networks (franchise groups) and head-office members, per-role access rules, staff invites, master vehicle record and network service history |
 
 Design rules carried from the v0 spec:
 
-- **Multi-tenant.** Every workshop-owned row has `workshop_id`. RLS shows a signed-in user only the workshops they belong to; only owners and managers can delete. Composite foreign keys stop a row in one workshop from pointing at another workshop's customer, vehicle or part.
+- **Multi-tenant.** Every workshop-owned row has `workshop_id`. RLS shows a signed-in user only the workshops they belong to, filtered by their role (see Sign-in and roles); only owners and managers can delete. Composite foreign keys stop a row in one workshop from pointing at another workshop's customer, vehicle or part.
 - **Mandatory VIN.** A vehicle needs a well-formed 17-character VIN (no I, O or Q), and a job card can't be opened on a vehicle without one. Vehicles imported from OKMechanic have no VIN, so they carry `vin_status = 'pending'` and the import may open their historic job cards. Capturing the VIN flips the status to `captured`. The North American check digit is checked in `src/lib/vehicle/vin.ts` and `public.vin_check_digit_valid()` as a warning only, because many Indian VINs don't use it.
 - **One spelling per insurer and make.** Free-text names resolve through `insurer_aliases` and `vehicle_make_aliases`.
 - **Every estimate version is kept**, each line has its own approval status, and a refused line needs a reason.
@@ -59,6 +61,41 @@ npx supabase db push
 ```
 
 Until then, `npm run db:test` checks the migrations against any local or CI Postgres. The stand-in for Supabase's `auth` schema used there (`supabase/tests/supabase_stub.sql`) must never run on Supabase.
+
+## Sign-in and roles
+
+Staff sign in with a one-time code sent to their mobile number (SMS) or email. There are no passwords. Pages live under `src/app/login`, `src/app/(staff)` and `src/lib/auth`; the database enforces every rule below with row-level security, and the app only uses the same matrix (`src/lib/auth/roles.ts`) to decide what to show.
+
+**Who sees what**
+
+- An **outlet** (`workshops` row) is one garage. Staff belong to an outlet with one role.
+- A **network** (`organizations`) groups outlets, e.g. the franchise group. Head-office members (`organization_members`) get their role in every outlet of the network without being added to each one.
+- **Master vehicle record.** Every vehicle row links to one `vehicle_identities` row, matched by VIN, or by registration number until the VIN is captured (capturing it later merges the records). When an outlet has a vehicle on its books, its office roles can read that vehicle's service history from every outlet in the same network: job cards, work and parts lines, and status history. This history is read-only. Other outlets' customers, estimates, invoices and payments stay private, and outlets outside the network see nothing. The DRVYN owner app will read the same master record.
+
+| Role | Can do |
+| --- | --- |
+| Owner | Everything, including the team and outlet settings |
+| Manager | Everything in the outlet; masters and price lists; deletions; manages advisor, technician, accounts and viewer logins |
+| Advisor | Customers, vehicles, job cards, estimates, approvals; collects payments |
+| Technician | Only job cards assigned to them (through their staff record): reads them and the vehicle, updates status (in progress, on hold, awaiting parts, ready) and notes. No customer details, no billing |
+| Accounts | Reads everything; invoices, payments, suppliers; job card amounts |
+| Viewer | Reads everything, changes nothing |
+
+**Adding people.** Owners and managers invite staff from the Team page by mobile number or email. The invite becomes a membership the first time that person signs in. Link a technician's invite to their staff record so their assigned job cards show up. An outlet always keeps at least one owner.
+
+**First owner and networks.** Nobody can invite the first owner, so use the script with the direct database connection:
+
+```bash
+DATABASE_URL=postgres://… npm run grant-access -- --workshop coimbatore --role owner --phone 9876543210 --name Karthik
+# Put outlets in a network and add a head-office owner (they must have signed in once):
+DATABASE_URL=postgres://… npm run grant-access -- --network drvyn --network-name "DRVYN network" --add-workshop coimbatore --role owner --phone 9876543210
+```
+
+**Supabase settings**
+
+- Authentication → URL configuration: set the site URL to the deployed app and add `https://<app>/auth/callback` as a redirect URL.
+- Authentication → Email templates → Magic link: include `{{ .Token }}` so the email shows the 6-digit code (the link alone also works when opened on the same device).
+- Phone sign-in needs an SMS provider under Authentication → Providers → Phone (for India, a DLT-registered sender and template). Until then, staff can sign in by email.
 
 ## OKMechanic import
 
@@ -86,4 +123,4 @@ Result on the 19 Dec 2026 export (local Postgres): 3,773 job cards, 2,691 vehicl
 
 ## Not yet built
 
-Screens (check-in, job card, estimate builder, approval link), auth sign-in, WhatsApp, insurance claims (phase 2), dashboards (phase 3) and the DRVYN app (phase 4).
+Screens (check-in, job card, estimate builder, approval link), WhatsApp, insurance claims (phase 2), dashboards (phase 3) and the DRVYN app (phase 4).
