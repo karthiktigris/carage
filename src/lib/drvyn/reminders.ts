@@ -70,21 +70,26 @@ export function planReminders(plan: PlanItem[]): Reminder[] {
     .filter((p) => p.urgency !== "later")
     .map((p) => {
       const byKm = p.kmLeft != null && (p.daysLeft == null || p.kmLeft / 35 < p.daysLeft);
+      // With no record, the due date is only counted from the car's age, so a
+      // "1,200 days overdue" figure would claim more than we know.
+      const unknown = !byKm && !p.lastDoneOn && (p.daysLeft ?? 0) < 0;
       const detail = byKm
         ? p.kmLeft! < 0
           ? `Was due at ${formatKm(p.dueKm)}`
           : `Due at ${formatKm(p.dueKm)}, in ${formatKm(p.kmLeft)}`
-        : p.lastDoneOn
-          ? "Due"
-          : "No record of this yet. Due";
+        : unknown
+          ? "No record of this yet. Worth a check at your next service"
+          : p.lastDoneOn
+            ? "Due"
+            : "No record of this yet. Due";
       return {
         kind: p.key === "battery" ? ("battery" as const) : ("plan" as const),
         title: p.title,
         detail,
-        date: byKm ? null : p.dueOn,
+        date: byKm || unknown ? null : p.dueOn,
         urgency: p.urgency,
         // ~35 km a day is a typical city car; puts km-based items among dated ones.
-        rank: byKm ? Math.round(p.kmLeft! / 35) : (p.daysLeft ?? 0),
+        rank: byKm ? Math.round(p.kmLeft! / 35) : unknown ? 0 : (p.daysLeft ?? 0),
       };
     });
 }

@@ -44,4 +44,12 @@ describe("planReminders", () => {
     expect(r[0].detail).toBe("Was due at 41,950 km");
     expect(r[0].date).toBeNull();
   });
+
+  it("does not count days overdue for an item with no record", () => {
+    const r = planReminders([
+      { why: "", source: "typical", lastDoneOn: null, lastDoneKm: null, insight: null, key: "coolant", title: "Coolant", dueKm: null, dueOn: "2023-07-01", kmLeft: null, daysLeft: -1269, urgency: "overdue" },
+    ]);
+    expect(r[0].detail).toBe("No record of this yet. Worth a check at your next service");
+    expect(r[0].date).toBeNull();
+  });
 });

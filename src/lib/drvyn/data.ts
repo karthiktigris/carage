@@ -3,6 +3,7 @@
 // and workshop facts and history come from the owner_* database functions,
 // which return only what the signed-in owner may see.
 import { cache } from "react";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { bestOdometer, laterDate, type GarageCar, type HistoryVisit, type OwnerCar, type WorkshopFacts } from "./car";
@@ -17,6 +18,8 @@ const CAR_COLUMNS =
 
 /** The signed-in owner, or a redirect to the DRVYN sign-in page. */
 export const requireOwner = cache(async () => {
+  // Owner pages are per-request; the auth client reads the clock.
+  await io();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) redirect("/drvyn");

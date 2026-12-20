@@ -28,7 +28,7 @@ export async function ownerSignIn(prev: OwnerSignInState, formData: FormData): P
     const origin = (await headers()).get("origin") ?? "";
     const { error } =
       id.kind === "phone"
-        ? await supabase.auth.signInWithOtp({ phone: id.e164, options: { channel: phoneChannel() } })
+        ? await supabase.auth.signInWithOtp({ phone: id.e164 })
         : await supabase.auth.signInWithOtp({
             email: id.email,
             options: { emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}` },
@@ -56,7 +56,10 @@ export async function ownerSignIn(prev: OwnerSignInState, formData: FormData): P
   redirect(next);
 }
 
-/** WhatsApp codes once the send-SMS hook is set up (see docs/drvyn.md); SMS needs a DLT sender. */
+/**
+ * Phone codes go out through Supabase's send-SMS hook, which sends them on
+ * WhatsApp (src/app/api/auth/send-sms). This only picks the wording.
+ */
 function phoneChannel(): "sms" | "whatsapp" {
   return process.env.DRVYN_PHONE_CHANNEL === "whatsapp" ? "whatsapp" : "sms";
 }
