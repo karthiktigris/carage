@@ -2,13 +2,17 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Icon, type IconName } from "@/components/icons";
 import { JOB_STATUSES, StatusChip } from "@/components/status-chip";
+import Link from "next/link";
+import { JobStatusChip } from "@/components/status-chip";
 import { getStaffContext } from "@/lib/auth/dal";
-import { ROLE_LABELS, ROLE_SUMMARIES } from "@/lib/auth/roles";
+import { can, ROLE_LABELS, ROLE_SUMMARIES } from "@/lib/auth/roles";
+import { formatDateTime, formatPlate } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
+import { LookupBox } from "../vehicles/lookup-box";
 
 export const metadata: Metadata = { title: "Dashboard · Carage" };
 
 const comingNext: { icon: IconName; title: string; body: string }[] = [
-  { icon: "search", title: "Lookup and check-in", body: "Find a customer by plate, VIN or mobile and open a job card in under a minute." },
   { icon: "jobs", title: "Status board", body: "Every job in the workshop by stage, with promised times and who is on it." },
   { icon: "estimate", title: "Estimates", body: "Parts and labour lines the customer approves or declines one by one." },
   { icon: "billing", title: "Billing", body: "Turn approved work into a GST bill and record UPI, cash or card payments." },
@@ -43,6 +47,19 @@ async function Dashboard() {
         {active.organizationName && <p className="text-sm font-semibold uppercase tracking-wider text-primary">{active.organizationName}</p>}
         <h1 className="text-[28px] leading-tight font-semibold">{active.name}</h1>
       </section>
+
+      {can(active.role, "customers.read") && (
+        <section className="flex flex-col gap-3" aria-labelledby="lookup-heading">
+          <h2 id="lookup-heading" className="text-xl font-semibold">Check in a car</h2>
+          <LookupBox />
+        </section>
+      )}
+
+      {can(active.role, "jobs.readAll") && (
+        <Suspense fallback={null}>
+          <RecentCheckIns workshopId={active.workshopId} />
+        </Suspense>
+      )}
 
       <section className="card flex items-start gap-4 p-5">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-primary-soft text-primary">
@@ -85,5 +102,42 @@ async function Dashboard() {
         </ul>
       </section>
     </>
+  );
+}
+
+async function RecentCheckIns({ workshopId }: { workshopId: string }) {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("job_cards")
+    .select("id, job_no, status, opened_at, vehicles(registration_no), customers(name)")
+    .eq("workshop_id", workshopId)
+    .eq("source", "carage")
+    .order("opened_at", { ascending: false })
+    .limit(8);
+  const jobs = (data ?? []) as unknown as {
+    id: string; job_no: string | null; status: string; opened_at: string;
+    vehicles: { registration_no: string } | null; customers: { name: string } | null;
+  }[];
+  if (!jobs.length) return null;
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="recent-heading">
+      <h2 id="recent-heading" className="text-xl font-semibold">Recent check-ins</h2>
+      <ul className="card divide-y divide-line">
+        {jobs.map((j) => (
+          <li key={j.id}>
+            <Link href={`/jobs/${j.id}`} className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-canvas">
+              <span className="flex flex-col">
+                <span className="num font-semibold tracking-wide">{j.vehicles ? formatPlate(j.vehicles.registration_no) : j.job_no}</span>
+                <span className="text-sm text-muted">
+                  <span className="num">{j.job_no}</span>
+                  {j.customers && ` · ${j.customers.name}`} · {formatDateTime(j.opened_at)}
+                </span>
+              </span>
+              <JobStatusChip status={j.status} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

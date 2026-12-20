@@ -42,6 +42,7 @@ Migrations live in `supabase/migrations/` and are plain SQL, applied in filename
 | `…06_rls` | Row-level security on every table |
 | `…07_reference_data` | Indian car makes with common misspellings; general insurers with alias spellings |
 | `20261220…02_auth_roles` | Networks (franchise groups) and head-office members, per-role access rules, staff invites, master vehicle record and network service history |
+| `20261220…03_check_in` | Job numbers that continue the RO series per outlet, check-in photos and signature (private `job-media` Storage bucket), and `open_job_card()` which opens the card, records the odometer and attaches the photos in one go |
 
 Design rules carried from the v0 spec:
 
@@ -121,6 +122,19 @@ Re-running is safe: masters, customers, vehicles and job cards are upserted on t
 
 Result on the 19 Dec 2026 export (local Postgres): 3,773 job cards, 2,691 vehicles, 2,018 customers, 19,966 lines, 3,673 invoices and 247 issues to review, in about 2 seconds.
 
+## Screens
+
+| Path | Who | What |
+| --- | --- | --- |
+| `/vehicles` | Office roles | One search box: plate (any part), mobile (any part), name or VIN |
+| `/vehicles/new` | Owner, manager, advisor | New owner (merged by mobile) and vehicle; VIN required, checked live (length, no I/O/Q, check digit as a warning), camera scan where the browser reads barcodes |
+| `/vehicles/[id]` | Office roles | Vehicle profile: VIN capture for imported cars, owner, odometer and due dates, and the service history from every outlet in the network (amounts only for your own outlet) |
+| `/vehicles/[id]/check-in` | Owner, manager, advisor | Odometer, fuel, complaint, walk-around photos, belongings, WhatsApp consent, customer signature; opens a job card |
+| `/jobs/[id]` | Office roles, assigned technician | Check-in record of the job card |
+| `/customers/[id]` | Office roles | Customer contact details and their vehicles |
+
+Photos are shrunk to 1600 px JPEGs on the phone before upload and go straight to Storage; dates and times show in IST.
+
 ## Not yet built
 
-Screens (check-in, job card, estimate builder, approval link), WhatsApp, insurance claims (phase 2), dashboards (phase 3) and the DRVYN app (phase 4).
+Status board, estimate builder, approval link, WhatsApp, insurance claims (phase 2), dashboards (phase 3) and the DRVYN app (phase 4).

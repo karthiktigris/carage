@@ -33,3 +33,27 @@ export function StatusChip({ status }: { status: JobStatus }) {
     </span>
   );
 }
+
+/** Database job_status -> the stage chip shown to staff. */
+const DB_TO_CHIP: Record<string, JobStatus> = {
+  draft: "checked_in",
+  estimate_sent: "awaiting_approval",
+  in_progress: "in_progress",
+  reopened: "in_progress",
+  on_hold: "in_progress",
+  awaiting_parts: "waiting_parts",
+  outsourced: "in_progress",
+  ready: "ready",
+  delivered: "delivered",
+  invoiced: "delivered",
+  closed: "delivered",
+};
+
+const OTHER_LABELS: Record<string, string> = { cancelled: "Cancelled", returned: "Returned" };
+
+/** Chip for a job card's status as stored in the database. */
+export function JobStatusChip({ status }: { status: string }) {
+  const chip = DB_TO_CHIP[status];
+  if (chip) return <StatusChip status={chip} />;
+  return <span className="chip bg-slate-100 text-muted">{OTHER_LABELS[status] ?? status}</span>;
+}
