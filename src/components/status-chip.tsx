@@ -1,16 +1,10 @@
 // Job status chips: every status has a colour, an icon and a word, so it
 // never relies on colour alone. Shared by the status board, job cards and lists.
 
-export const JOB_STATUSES = [
-  "checked_in",
-  "awaiting_approval",
-  "in_progress",
-  "waiting_parts",
-  "quality_check",
-  "ready",
-  "delivered",
-] as const;
-export type JobStatus = (typeof JOB_STATUSES)[number];
+import { STAGES, STATUS_TO_STAGE, type Stage } from "@/lib/jobs/board";
+
+export const JOB_STATUSES = STAGES;
+export type JobStatus = Stage;
 
 const STYLES: Record<JobStatus, { label: string; className: string; path: string }> = {
   checked_in: { label: "Checked in", className: "bg-line text-ink-soft", path: "M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9" },
@@ -34,26 +28,11 @@ export function StatusChip({ status }: { status: JobStatus }) {
   );
 }
 
-/** Database job_status -> the stage chip shown to staff. */
-const DB_TO_CHIP: Record<string, JobStatus> = {
-  draft: "checked_in",
-  estimate_sent: "awaiting_approval",
-  in_progress: "in_progress",
-  reopened: "in_progress",
-  on_hold: "in_progress",
-  awaiting_parts: "waiting_parts",
-  outsourced: "in_progress",
-  ready: "ready",
-  delivered: "delivered",
-  invoiced: "delivered",
-  closed: "delivered",
-};
-
 const OTHER_LABELS: Record<string, string> = { cancelled: "Cancelled", returned: "Returned" };
 
 /** Chip for a job card's status as stored in the database. */
 export function JobStatusChip({ status }: { status: string }) {
-  const chip = DB_TO_CHIP[status];
+  const chip = STATUS_TO_STAGE[status];
   if (chip) return <StatusChip status={chip} />;
   return <span className="chip bg-slate-100 text-muted">{OTHER_LABELS[status] ?? status}</span>;
 }
