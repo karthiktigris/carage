@@ -1,0 +1,89 @@
+# Carage
+
+Garage software for our multi-brand service center in Coimbatore and its future franchises. DRVYN, the app for vehicle owners, reads the same data. Every job card is tied to a VIN, so parts, prices and approvals build into a VIN-to-parts database over time.
+
+This repository holds phase 1, the core workshop that replaces OKMechanic.
+
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| Web app | Next.js (App Router, TypeScript, Tailwind) on Vercel, functions pinned to Mumbai (`bom1`, see `vercel.json`) |
+| Database, auth, files | Supabase Pro, Mumbai region (`ap-south-1`) |
+| Background jobs (later) | Fly.io machine in Mumbai (`bom`) |
+
+## Getting started
+
+```bash
+npm install
+cp .env.example .env.local   # fill in from the Supabase dashboard; never commit it
+npm run dev
+```
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` / `build` | Next.js dev server / production build |
+| `npm run lint`, `npm run typecheck`, `npm test` | ESLint, TypeScript, Vitest |
+| `npm run db:test` | Applies every migration to a scratch Postgres (`DATABASE_URL`) and runs the SQL tests for tenant isolation and mandatory VIN |
+| `npm run import:okmechanic` | Imports the cleaned OKMechanic export (see below) |
+
+## Database
+
+Migrations live in `supabase/migrations/` and are plain SQL, applied in filename order.
+
+| Migration | Contents |
+| --- | --- |
+| `…01_foundation` | Workshops (one per garage or franchise), members and roles, RLS helper functions |
+| `…02_masters` | Shared vehicle catalogue (makes, models, variants, spelling aliases) and insurer master; per-workshop employees, suppliers, parts, part fitments, labour items |
+| `…03_customers_vehicles` | Customers (merged by mobile number), DPDP consent log, vehicles with VIN rules |
+| `…04_job_cards` | Job cards, technicians, status history, billed lines, estimates with versions, estimate lines, line-item approvals |
+| `…05_billing_and_imports` | Invoices, payments, import runs and import issues |
+| `…06_rls` | Row-level security on every table |
+| `…07_reference_data` | Indian car makes with common misspellings; general insurers with alias spellings |
+
+Design rules carried from the v0 spec:
+
+- **Multi-tenant.** Every workshop-owned row has `workshop_id`. RLS shows a signed-in user only the workshops they belong to; only owners and managers can delete. Composite foreign keys stop a row in one workshop from pointing at another workshop's customer, vehicle or part.
+- **Mandatory VIN.** A vehicle needs a well-formed 17-character VIN (no I, O or Q), and a job card can't be opened on a vehicle without one. Vehicles imported from OKMechanic have no VIN, so they carry `vin_status = 'pending'` and the import may open their historic job cards. Capturing the VIN flips the status to `captured`. The North American check digit is checked in `src/lib/vehicle/vin.ts` and `public.vin_check_digit_valid()` as a warning only, because many Indian VINs don't use it.
+- **One spelling per insurer and make.** Free-text names resolve through `insurer_aliases` and `vehicle_make_aliases`.
+- **Every estimate version is kept**, each line has its own approval status, and a refused line needs a reason.
+- **Consent is logged** per purpose before data is used beyond the owner's own job.
+
+### Applying to Supabase
+
+Keys stay out of chat and out of git. Once the Supabase project exists in Mumbai, add its values as environment secrets (for example `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`) and run:
+
+```bash
+npx supabase link --project-ref "$SUPABASE_PROJECT_REF"
+npx supabase db push
+```
+
+Until then, `npm run db:test` checks the migrations against any local or CI Postgres. The stand-in for Supabase's `auth` schema used there (`supabase/tests/supabase_stub.sql`) must never run on Supabase.
+
+## OKMechanic import
+
+The importer reads the cleaned export (`customers.csv`, `vehicles.csv`, `work_orders.csv`, `service_lines.csv`, `part_lines.csv`, `parts_master.csv`, `services_master.csv`) and loads it in one transaction.
+
+```bash
+DATABASE_URL=postgres://… npm run import:okmechanic -- \
+  --data-dir /path/to/okmechanic-export/clean \
+  --workshop-slug coimbatore --workshop-name "Coimbatore service center" \
+  --dry-run          # drop this flag to commit
+```
+
+How it maps the data:
+
+- **Customers** are merged by normalised 10-digit mobile. Numbers that aren't valid Indian mobiles are kept in `phone_raw` and flagged.
+- **Vehicles** are keyed by normalised plate. Duplicate plates become one vehicle owned by the customer on its latest work order. Plates that don't match the Indian format are flagged for review. Makes map to the master through aliases; free-text models become unverified models for later cleanup. Every imported vehicle is VIN pending.
+- **Work orders** become job cards. Invoice numbers restart each financial year in OKMechanic, so a job card is keyed on invoice no., date and plate. The RO number comes from the service lines. The export's summary rows (blank ref) are skipped.
+- **Service and part lines** become billed job card lines. Service lines match on invoice no. and order date. Part lines match through the invoice no. and invoice date on the service lines, then fall back to the latest work order with that invoice no. on or before the line's date.
+- **Invoices and payments.** Each invoiced work order gets an invoice, and the amount received becomes one `legacy_import` payment.
+- **Anything doubtful** goes to `import_issues` for an owner or manager to review rather than being dropped silently.
+
+Re-running is safe: masters, customers, vehicles and job cards are upserted on their OKMechanic reference (a VIN captured since is never overwritten); imported lines, invoices and payments are rebuilt. The JSON report goes to `import-reports/`, which is git-ignored because it contains customer details. **Never commit the export or the reports.**
+
+Result on the 19 Dec 2026 export (local Postgres): 3,773 job cards, 2,691 vehicles, 2,018 customers, 19,966 lines, 3,673 invoices and 247 issues to review, in about 2 seconds.
+
+## Not yet built
+
+Screens (check-in, job card, estimate builder, approval link), auth sign-in, WhatsApp, insurance claims (phase 2), dashboards (phase 3) and the DRVYN app (phase 4).
