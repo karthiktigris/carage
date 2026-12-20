@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Team · Carage" };
 
 export default function TeamPage() {
   return (
-    <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
+    <Suspense fallback={<p className="text-muted">Loading…</p>}>
       <Team />
     </Suspense>
   );
@@ -47,34 +47,34 @@ async function Team() {
   return (
     <div className="flex flex-col gap-10">
       <section className="flex flex-col gap-3">
-        <h1 className="text-2xl font-semibold">Team at {active.name}</h1>
-        <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        <h1 className="text-[28px] leading-tight font-semibold">Team at {active.name}</h1>
+        <ul className="card divide-y divide-line">
           {(members.data as MemberRow[]).map((m) => {
             const editable = m.user_id !== user.id && isRole(m.role) && assignable.includes(m.role);
             return (
-              <li key={m.user_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <li key={m.user_id} className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div>
-                  <p className="font-medium">{m.display_name ?? m.email ?? (m.phone ? `+${m.phone}` : "Unnamed")}</p>
-                  <p className="text-sm text-zinc-500">{m.phone ? `+${m.phone}` : m.email}</p>
+                  <p className="font-semibold">{m.display_name ?? m.email ?? (m.phone ? `+${m.phone}` : "Unnamed")}</p>
+                  <p className="num text-sm text-muted">{m.phone ? `+${m.phone}` : m.email}</p>
                 </div>
                 {editable ? (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <form action={changeRole} className="flex items-center gap-2">
                       <input type="hidden" name="userId" value={m.user_id} />
-                      <select name="role" defaultValue={m.role} aria-label="Role" className="rounded-md border border-zinc-300 px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900">
+                      <select name="role" defaultValue={m.role} aria-label="Role" className="field min-h-11 w-auto py-0 text-sm">
                         {assignable.map((r) => (
                           <option key={r} value={r}>{ROLE_LABELS[r]}</option>
                         ))}
                       </select>
-                      <button className="text-sm underline">Save</button>
+                      <button className="btn-secondary btn-sm">Save</button>
                     </form>
                     <form action={removeMember}>
                       <input type="hidden" name="userId" value={m.user_id} />
-                      <button className="text-sm text-red-600 underline">Remove</button>
+                      <button className="btn-link-danger">Remove</button>
                     </form>
                   </div>
                 ) : (
-                  <span className="text-sm">{isRole(m.role) ? ROLE_LABELS[m.role] : m.role}{m.user_id === user.id ? " (you)" : ""}</span>
+                  <span className="chip bg-canvas text-ink-soft">{isRole(m.role) ? ROLE_LABELS[m.role] : m.role}{m.user_id === user.id ? " (you)" : ""}</span>
                 )}
               </li>
             );
@@ -83,16 +83,16 @@ async function Team() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Invite someone</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <h2 className="text-xl font-semibold">Invite someone</h2>
+        <p className="text-muted">
           They sign in with this mobile number or email and get the role straight away. Link technicians to their
           staff record so they see the job cards assigned to them.
         </p>
         <InviteForm roles={assignable} employees={employees.data ?? []} />
         {(invites.data as InviteRow[] | null)?.length ? (
-          <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
+          <ul className="card divide-y divide-line text-sm">
             {(invites.data as InviteRow[]).map((i) => (
-              <li key={i.id} className="flex items-center justify-between gap-3 px-4 py-2">
+              <li key={i.id} className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2">
                 <span>
                   {i.display_name ? `${i.display_name} · ` : ""}
                   {i.phone ? `+91 ${i.phone}` : i.email} · {isRole(i.role) ? ROLE_LABELS[i.role] : i.role} · waiting to sign in
@@ -100,7 +100,7 @@ async function Team() {
                 {isRole(i.role) && assignable.includes(i.role) && (
                   <form action={cancelInvite}>
                     <input type="hidden" name="inviteId" value={i.id} />
-                    <button className="text-red-600 underline">Cancel</button>
+                    <button className="btn-link-danger">Cancel</button>
                   </form>
                 )}
               </li>
@@ -110,12 +110,12 @@ async function Team() {
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">What each role can do</h2>
-        <dl className="grid gap-2 text-sm sm:grid-cols-[10rem_1fr]">
+        <h2 className="text-xl font-semibold">What each role can do</h2>
+        <dl className="card grid gap-x-6 gap-y-3 p-5 text-sm sm:grid-cols-[10rem_1fr]">
           {ROLES.map((r) => (
             <div key={r} className="contents">
-              <dt className="font-medium">{ROLE_LABELS[r]}</dt>
-              <dd className="text-zinc-600 dark:text-zinc-400">{ROLE_SUMMARIES[r]}</dd>
+              <dt className="font-semibold">{ROLE_LABELS[r]}</dt>
+              <dd className="text-muted">{ROLE_SUMMARIES[r]}</dd>
             </div>
           ))}
         </dl>

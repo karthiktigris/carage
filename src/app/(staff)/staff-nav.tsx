@@ -1,0 +1,32 @@
+import Link from "next/link";
+import { Logo } from "@/components/icons";
+import { getStaffContext } from "@/lib/auth/dal";
+import { can } from "@/lib/auth/roles";
+import { BottomNavLinks, SideNavLinks, type NavItem } from "./nav-links";
+
+export async function StaffNav() {
+  const { active } = await getStaffContext();
+  const items: NavItem[] = [{ href: "/dashboard", label: "Jobs", icon: "jobs" }];
+  if (active && can(active.role, "team.manage")) items.push({ href: "/team", label: "Team", icon: "team" });
+
+  return (
+    <>
+      <nav aria-label="Main" className="hidden w-[88px] shrink-0 flex-col items-center gap-5 bg-navy py-4 md:flex">
+        <Link href="/dashboard" aria-label="Carage home">
+          <Logo size={44} />
+        </Link>
+        <SideNavLinks items={items} />
+      </nav>
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        <BottomNavLinks items={items} />
+      </nav>
+    </>
+  );
+}
+
+export function StaffNavFallback() {
+  return <div className="hidden w-[88px] shrink-0 bg-navy md:block" />;
+}
