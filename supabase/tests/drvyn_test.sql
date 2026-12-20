@@ -190,6 +190,58 @@ exception when invalid_parameter_value then null;
 end;
 $$;
 
+-- Bookings: the owner asks outlet 1; a stranger can't; the advisor confirms and checks in.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', true);
+create temp table t_booking as
+select public.owner_request_booking(
+  (select id from public.owner_cars where identity_id is not null),
+  '12000000-0000-0000-0000-000000000001', array['40,000 km service', 'PUC test'],
+  (now() at time zone 'Asia/Kolkata')::date + 2, 'Noise when braking') as id;
+grant select on t_booking to authenticated;
+do $$
+declare
+  n int;
+begin
+  select count(*) into n from public.service_bookings;
+  assert n = 1, 'owner sees their booking';
+  begin
+    perform public.owner_request_booking((select id from public.owner_cars where identity_id is not null),
+      '12000000-0000-0000-0000-000000000001', array['Wash'], (now() at time zone 'Asia/Kolkata')::date + 3, null);
+    assert false, 'second open booking for the same car should fail';
+  exception when unique_violation then null;
+  end;
+  begin
+    perform public.staff_decide_booking((select id from t_booking), 'confirmed', null);
+    assert false, 'owner cannot confirm their own booking';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$$;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d2', true);
+do $$
+begin
+  perform public.owner_request_booking((select id from public.owner_cars limit 1),
+    '12000000-0000-0000-0000-000000000001', array['Wash'], (now() at time zone 'Asia/Kolkata')::date + 1, null);
+  assert false, 'a hand-added car cannot be booked at a workshop';
+exception when insufficient_privilege then null;
+end;
+$$;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d3', true);
+do $$
+declare
+  b record;
+begin
+  select * into b from public.service_bookings;
+  assert b.jobs = array['40,000 km service', 'PUC test'] and b.status = 'requested', 'advisor sees the request';
+  perform public.staff_decide_booking(b.id, 'confirmed', 'See you at 9');
+  perform public.staff_booking_checked_in(b.id, '42000000-0000-0000-0000-000000000002');
+  select * into b from public.service_bookings;
+  assert b.status = 'checked_in' and b.job_card_id = '42000000-0000-0000-0000-000000000002', 'booking checked in';
+end;
+$$;
+
 -- The first owner's car, as seen by the superuser, can't take the stranger's expense.
 reset role;
 do $$

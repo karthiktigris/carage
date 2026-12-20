@@ -7,6 +7,7 @@ import { Icon, type IconName } from "@/components/icons";
 const ITEMS: { href: string; label: string; icon: IconName; match: string[] }[] = [
   { href: "/drvyn/garage", label: "Garage", icon: "home", match: ["/drvyn/garage", "/drvyn/cars"] },
   { href: "/drvyn/costs", label: "Costs", icon: "rupee", match: ["/drvyn/costs"] },
+  { href: "/drvyn/book", label: "Book", icon: "calendar", match: ["/drvyn/book"] },
   { href: "/drvyn/account", label: "Account", icon: "user", match: ["/drvyn/account"] },
 ];
 
