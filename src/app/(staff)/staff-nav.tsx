@@ -7,6 +7,7 @@ import { BottomNavLinks, SideNavLinks, type NavItem } from "./nav-links";
 export async function StaffNav() {
   const { active } = await getStaffContext();
   const items: NavItem[] = [{ href: "/dashboard", label: "Jobs", icon: "jobs" }];
+  if (active && can(active.role, "customers.read")) items.push({ href: "/vehicles", label: "Vehicles", icon: "car" });
   if (active && can(active.role, "team.manage")) items.push({ href: "/team", label: "Team", icon: "team" });
 
   return (
