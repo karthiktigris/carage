@@ -43,6 +43,7 @@ Migrations live in `supabase/migrations/` and are plain SQL, applied in filename
 | `…07_reference_data` | Indian car makes with common misspellings; general insurers with alias spellings |
 | `20261220…02_auth_roles` | Networks (franchise groups) and head-office members, per-role access rules, staff invites, master vehicle record and network service history |
 | `20261220…03_check_in` | Job numbers that continue the RO series per outlet, check-in photos and signature (private `job-media` Storage bucket), and `open_job_card()` which opens the card, records the odometer and attaches the photos in one go |
+| `20261220…10_crm` | CRM: follow-up tasks and the customer contact log, `crm_vehicle_status` (last visit, last service, km per day, next service due, renewals), `crm_refresh_queue()` which fills the day's follow-ups, and `crm_log_contact()` which records a call or message and moves the task on |
 
 Design rules carried from the v0 spec:
 
@@ -138,3 +139,14 @@ Photos are shrunk to 1600 px JPEGs on the phone before upload and go straight to
 ## Not yet built
 
 Status board, estimate builder, approval link, WhatsApp, insurance claims (phase 2), dashboards (phase 3) and the DRVYN app (phase 4).
+
+## CRM (follow-ups)
+
+`/follow-ups` is the front desk's call list. Nothing is sent automatically: each follow-up has a call button and, where the customer said yes to reminders (or opted in to WhatsApp updates at check-in), a WhatsApp click-to-chat and email link with the message already written. Bulk SMS waits for a DLT-registered sender.
+
+- **Today**: service due within 7 days or up to 30 days overdue, a check-in call 3 days after delivery (jobs opened in Carage), insurance expiring within 30 days and PUC within 15. The page tops the queue up each time the front desk opens it; a reminder is never added twice.
+- **Service due**: cars due in the next 30 days or up to 60 days overdue, plus renewals. The due date is 6 months or 10,000 km after the last service (whichever comes first, using each car's own km per day), or the date typed on the vehicle when it is sensible.
+- **Lapsed customers**: no visit in 6 to 12, 12 to 18 or 18+ months, biggest spenders first, with "Add to follow-ups".
+- **Customer profile**: visits, spend, dues, next service per car, follow-ups, consent (DPDP log), notes and every call or message.
+
+Outcomes: "Stop reminders" logs the customer's no and cancels their other reminders; "Car sold" takes the car off the lists. The intervals are per outlet (`workshops.crm_service_interval_months`, `crm_service_interval_km`, `crm_followup_after_days`).
