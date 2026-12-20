@@ -1,26 +1,100 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Carage "Workshop Pro" theme. Tokens and rationale: docs/design-system.md.
+ * Light, high-contrast and touch-first: workshop tablets are used in daylight.
+ */
+@theme {
+  --color-primary: #1e40af;
+  --color-primary-hover: #1e3a8a;
+  --color-primary-soft: #dbeafe;
+  --color-navy: #1e3a8a;
+  --color-accent: #f59e0b;
+  --color-accent-hover: #d97706;
+  --color-ink: #0f172a;
+  --color-ink-soft: #334155;
+  --color-muted: #475569;
+  --color-line: #e2e8f0;
+  --color-line-strong: #cbd5e1;
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-danger: #dc2626;
+  --color-danger-ink: #b91c1c;
+  --color-success-ink: #166534;
+
+  --font-sans: var(--font-fira-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-fira-code), ui-monospace, monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Shared controls. Each is a utility so it composes with Tailwind variants. */
+@utility btn {
+  @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-[10px] px-5 text-base font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+@utility btn-primary {
+  @apply btn bg-primary text-white hover:bg-primary-hover;
+}
+
+@utility btn-secondary {
+  @apply btn border border-line-strong bg-surface text-ink hover:bg-canvas;
+}
+
+@utility btn-accent {
+  @apply btn bg-accent text-ink hover:bg-accent-hover;
+}
+
+@utility btn-sm {
+  @apply min-h-11 px-4 text-sm;
+}
+
+@utility btn-link {
+  @apply inline-flex min-h-11 cursor-pointer items-center px-2 text-sm font-semibold text-primary underline-offset-4 hover:underline;
+}
+
+@utility btn-link-danger {
+  @apply btn-link text-danger-ink;
+}
+
+@utility field {
+  @apply min-h-12 w-full rounded-[10px] border border-line-strong bg-surface px-3.5 text-base text-ink placeholder:text-muted/70 focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary/25;
+}
+
+@utility label {
+  @apply flex min-w-0 flex-col gap-1.5 text-sm font-semibold text-ink-soft;
+}
+
+@utility card {
+  @apply rounded-xl border border-line bg-surface;
+}
+
+@utility chip {
+  @apply inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold;
+}
+
+@utility num {
+  @apply font-mono tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

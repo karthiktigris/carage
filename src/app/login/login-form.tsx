@@ -12,8 +12,8 @@ export function LoginForm() {
     return (
       <form action={action} className="flex flex-col gap-4">
         <input type="hidden" name="identifier" value={state.identifier} />
-        {state.notice && <p className="text-sm text-zinc-600 dark:text-zinc-400">{state.notice}</p>}
-        <label className="flex flex-col gap-1 text-sm font-medium">
+        {state.notice && <p className="text-sm text-muted">{state.notice}</p>}
+        <label className="label">
           Code
           <input
             name="code"
@@ -21,23 +21,23 @@ export function LoginForm() {
             autoComplete="one-time-code"
             autoFocus
             required
-            className="rounded-md border border-zinc-300 px-3 py-2 text-lg tracking-widest dark:border-zinc-700 dark:bg-zinc-900"
+            className="field num text-xl tracking-[0.3em]"
           />
         </label>
-        {state.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}
+        {state.error && <p role="alert" className="text-sm font-medium text-danger-ink">{state.error}</p>}
         <button
           name="intent"
           value="verify"
           disabled={pending}
-          className="rounded-md bg-zinc-900 px-4 py-2 font-medium text-white disabled:opacity-60 dark:bg-white dark:text-zinc-900"
+          className="btn-primary"
         >
           {pending ? "Checking…" : "Sign in"}
         </button>
-        <button name="intent" value="resend" disabled={pending} className="text-sm text-zinc-600 underline dark:text-zinc-400">
+        <button name="intent" value="resend" disabled={pending} className="btn-link self-center">
           Send a new code
         </button>
         {state.kind === "email" && (
-          <p className="text-xs text-zinc-500">You can also open the link in the email on this device.</p>
+          <p className="text-center text-[13px] text-muted">You can also open the link in the email on this device.</p>
         )}
       </form>
     );
@@ -45,7 +45,7 @@ export function LoginForm() {
 
   return (
     <form action={action} className="flex flex-col gap-4">
-      <label className="flex flex-col gap-1 text-sm font-medium">
+      <label className="label">
         Mobile number or email
         <input
           name="identifier"
@@ -54,15 +54,15 @@ export function LoginForm() {
           autoFocus
           required
           placeholder="98765 43210"
-          className="rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+          className="field"
         />
       </label>
-      {state.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}
+      {state.error && <p role="alert" className="text-sm font-medium text-danger-ink">{state.error}</p>}
       <button
         name="intent"
         value="send"
         disabled={pending}
-        className="rounded-md bg-zinc-900 px-4 py-2 font-medium text-white disabled:opacity-60 dark:bg-white dark:text-zinc-900"
+        className="btn-primary"
       >
         {pending ? "Sending…" : "Send code"}
       </button>
