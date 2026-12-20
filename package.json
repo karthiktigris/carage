@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "db:test": "bash scripts/db/test.sh",
-    "import:okmechanic": "tsx scripts/import-okmechanic/index.ts"
+    "import:okmechanic": "tsx scripts/import-okmechanic/index.ts",
+    "grant-access": "tsx scripts/grant-access.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

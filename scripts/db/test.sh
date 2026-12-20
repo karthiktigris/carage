@@ -13,3 +13,4 @@ for f in supabase/migrations/*.sql; do
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q --single-transaction -f "$f"
 done
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_test.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/roles_test.sql
