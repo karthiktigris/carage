@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requireOwner } from "@/lib/drvyn/data";
 import { createClient } from "@/lib/supabase/server";
 import { setReminders } from "./actions";
+import { SignOutButton } from "./sign-out-button";
 import { formatPhone } from "@/lib/format";
 import { ownerSignOut } from "../../actions";
 
@@ -37,7 +38,7 @@ export default async function AccountPage() {
         </form>
       </section>
       <form action={ownerSignOut}>
-        <button className="btn-secondary w-full">Sign out</button>
+        <SignOutButton />
       </form>
     </>
   );

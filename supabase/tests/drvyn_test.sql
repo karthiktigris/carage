@@ -123,6 +123,22 @@ begin
   insert into public.owner_cars (user_id, registration_no) values ('00000000-0000-0000-0000-0000000000d2', 'TN37BC9453');
   select count(*) into n from public.owner_car_history((select id from public.owner_cars));
   assert n = 0, 'a hand-added plate shows no workshop history';
+
+  -- Costs: own car fine, twice-sent offline entry stored once, someone else's car refused.
+  insert into public.owner_fuel_logs (client_id, car_id, filled_on, odometer_km, quantity, unit, amount)
+  values ('51000000-0000-0000-0000-000000000001', (select id from public.owner_cars), '2026-12-18', 42180, 25.4, 'l', 2640)
+  on conflict (user_id, client_id) do nothing;
+  insert into public.owner_fuel_logs (client_id, car_id, filled_on, odometer_km, quantity, unit, amount)
+  values ('51000000-0000-0000-0000-000000000001', (select id from public.owner_cars), '2026-12-18', 42180, 25.4, 'l', 2640)
+  on conflict (user_id, client_id) do nothing;
+  select count(*) into n from public.owner_fuel_logs;
+  assert n = 1, 'duplicate offline entry stored once';
+  begin
+    insert into public.owner_expenses (client_id, car_id, spent_on, category, amount)
+    values (gen_random_uuid(), (select id from public.owner_cars where user_id <> '00000000-0000-0000-0000-0000000000d2' limit 1), '2026-12-18', 'tolls', 100);
+    assert false, 'expense on a car you cannot see should fail';
+  exception when not_null_violation or check_violation or insufficient_privilege then null;
+  end;
 end;
 $$;
 
@@ -174,6 +190,21 @@ exception when invalid_parameter_value then null;
 end;
 $$;
 
+-- The first owner's car, as seen by the superuser, can't take the stranger's expense.
 reset role;
+do $$
+declare
+  other uuid := (select id from public.owner_cars where user_id = '00000000-0000-0000-0000-0000000000d1' and identity_id is not null);
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d2', true);
+  begin
+    insert into public.owner_expenses (client_id, car_id, spent_on, category, amount) values (gen_random_uuid(), other, '2026-12-18', 'tolls', 100);
+    assert false, 'expense on another owner''s car should fail';
+  exception when insufficient_privilege then null;
+  end;
+  reset role;
+end;
+$$;
 select 'drvyn_test.sql: all checks passed';
 rollback;

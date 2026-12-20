@@ -6,6 +6,7 @@ import { Icon, type IconName } from "@/components/icons";
 
 const ITEMS: { href: string; label: string; icon: IconName; match: string[] }[] = [
   { href: "/drvyn/garage", label: "Garage", icon: "home", match: ["/drvyn/garage", "/drvyn/cars"] },
+  { href: "/drvyn/costs", label: "Costs", icon: "rupee", match: ["/drvyn/costs"] },
   { href: "/drvyn/account", label: "Account", icon: "user", match: ["/drvyn/account"] },
 ];
 
@@ -13,7 +14,7 @@ const ITEMS: { href: string; label: string; icon: IconName; match: string[] }[] 
 export function OwnerNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 print:hidden border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
       <ul className="mx-auto flex max-w-xl justify-around">
         {ITEMS.map((item) => {
           const active = item.match.some((m) => pathname === m || pathname.startsWith(`${m}/`));

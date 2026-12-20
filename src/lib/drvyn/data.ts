@@ -6,6 +6,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { bestOdometer, laterDate, type GarageCar, type HistoryVisit, type OwnerCar, type WorkshopFacts } from "./car";
+import type { Expense, FuelLog } from "./costs";
 import { buildPlan, type Insight, type PlanItem, type ScheduleItem } from "./plan";
 import { dateReminders, planReminders, type Reminder } from "./reminders";
 
@@ -97,3 +98,17 @@ export function carReminders(car: GarageCar, plan: PlanItem[]): Reminder[] {
   }).filter((r) => !(r.kind === "battery" && plan.some((p) => p.key === "battery")));
   return [...dates, ...planReminders(plan)].sort((a, b) => a.rank - b.rank);
 }
+
+export const getCosts = cache(async (carId: string): Promise<{ fuel: FuelLog[]; expenses: Expense[] }> => {
+  await requireOwner();
+  const supabase = await createClient();
+  const [{ data: fuel, error: e1 }, { data: expenses, error: e2 }] = await Promise.all([
+    supabase.from("owner_fuel_logs").select("id, filled_on, odometer_km, quantity, unit, amount, full_tank, charger, note").eq("car_id", carId).order("filled_on", { ascending: false }),
+    supabase.from("owner_expenses").select("id, spent_on, category, amount, odometer_km, note").eq("car_id", carId).order("spent_on", { ascending: false }),
+  ]);
+  if (e1 || e2) throw new Error(`Could not load your costs: ${(e1 ?? e2)!.message}`);
+  return {
+    fuel: (fuel ?? []).map((f) => ({ ...f, quantity: Number(f.quantity), amount: Number(f.amount) })) as FuelLog[],
+    expenses: (expenses ?? []).map((e) => ({ ...e, amount: Number(e.amount) })) as Expense[],
+  };
+});
