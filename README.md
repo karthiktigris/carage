@@ -43,6 +43,7 @@ Migrations live in `supabase/migrations/` and are plain SQL, applied in filename
 | `…07_reference_data` | Indian car makes with common misspellings; general insurers with alias spellings |
 | `20261220…02_auth_roles` | Networks (franchise groups) and head-office members, per-role access rules, staff invites, master vehicle record and network service history |
 | `20261220…03_check_in` | Job numbers that continue the RO series per outlet, check-in photos and signature (private `job-media` Storage bucket), and `open_job_card()` which opens the card, records the odometer and attaches the photos in one go |
+| `20261221…01_billing` | Parts and labour lines on job cards with GST worked out in the database (parts priced GST-included like OKMechanic, labour before GST), estimate approval (at the counter or through the customer's link, no sign-in), GST invoices numbered per financial year (`INV/26-27/0001`) with CGST/SGST or IGST, cancellation, payments that keep the job card's due amount live, and stock movements |
 
 Design rules carried from the v0 spec:
 
@@ -132,9 +133,15 @@ Result on the 19 Dec 2026 export (local Postgres): 3,773 job cards, 2,691 vehicl
 | `/vehicles/[id]/check-in` | Owner, manager, advisor | Odometer, fuel, complaint, walk-around photos, belongings, WhatsApp consent, customer signature; opens a job card |
 | `/jobs/[id]` | Office roles, assigned technician | Check-in record of the job card |
 | `/customers/[id]` | Office roles | Customer contact details and their vehicles |
+| `/jobs/[id]` (billing) | Office roles | Status buttons, estimates (add from the parts and labour masters, send on WhatsApp, record the answer), work and parts to bill, GST invoice, payments. Technicians see the work to do without prices |
+| `/approve/[token]` | The customer, no sign-in | Approve or decline each estimate line |
+| `/invoices/[id]` | Office roles | Printable A4 tax invoice with HSN/SAC tax summary and amount in words |
+| `/billing` | Office roles | Unpaid, today's and all invoices; cars ready or delivered without an invoice |
+| `/billing/settings` | Owner | GSTIN, address, invoice prefix, UPI, bank details and terms printed on invoices |
+| `/parts` | Office roles | Parts and labour price lists; managers edit, managers and accounts record stock received or counted |
 
 Photos are shrunk to 1600 px JPEGs on the phone before upload and go straight to Storage; dates and times show in IST.
 
 ## Not yet built
 
-Status board, estimate builder, approval link, WhatsApp, insurance claims (phase 2), dashboards (phase 3) and the DRVYN app (phase 4).
+Drag-and-drop status board, technician assignment, automatic WhatsApp/SMS sending (needs a DLT-registered sender; today the advisor sends the approval link from their own WhatsApp), e-invoicing (IRN, only needed above ₹5 crore turnover), supplier purchases, insurance claims (phase 2) and the DRVYN app (phase 4).

@@ -90,6 +90,7 @@ insert into public.job_cards (id, workshop_id, customer_id, vehicle_id, total_am
 insert into public.job_card_lines (workshop_id, job_card_id, line_type, description, rate, total) values
   ('10000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000002', 'labour', 'Periodic service', 2000, 2000);
 insert into public.invoices (workshop_id, job_card_id, invoice_no, invoice_date, total_amount) values
+  ('10000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'INV-1', current_date, 1000),
   ('10000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000002', 'INV-2', current_date, 2000);
 insert into public.job_card_technicians (job_card_id, employee_id, workshop_id) values
   ('40000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001');
@@ -142,8 +143,13 @@ begin
     raise exception 'accounts should not create customers';
   exception when insufficient_privilege then null;
   end;
-  insert into public.invoices (workshop_id, job_card_id, invoice_no, invoice_date, total_amount)
-  values ('10000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'INV-1', current_date, 1000);
+  -- Invoices are raised through issue_invoice() (see billing_test.sql), never inserted directly.
+  begin
+    insert into public.invoices (workshop_id, job_card_id, invoice_no, invoice_date, total_amount)
+    values ('10000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'INV-1', current_date, 1000);
+    raise exception 'invoices should only be raised through issue_invoice()';
+  exception when insufficient_privilege then null;
+  end;
 end;
 $$;
 

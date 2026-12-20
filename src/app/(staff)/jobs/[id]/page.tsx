@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { JobStatusChip } from "@/components/status-chip";
@@ -10,6 +11,8 @@ import { makeModel } from "@/lib/data/vehicles";
 import { formatDateTime, formatKm, formatPhone, formatPlate } from "@/lib/format";
 import { FUEL_LEVELS, PHOTO_LABELS, type PhotoKind } from "@/lib/jobs/check-in";
 import { createClient } from "@/lib/supabase/server";
+import { BillingSection } from "./billing-section";
+import { StatusControl } from "./status-control";
 
 export const metadata: Metadata = { title: "Job card · Carage" };
 
@@ -28,6 +31,9 @@ type JobRow = {
   workshop_id: string;
   job_no: string | null;
   status: string;
+  source: string;
+  total_amount: number;
+  received_amount: number;
   opened_at: string;
   promised_at: string | null;
   odometer_km: number | null;
@@ -46,7 +52,7 @@ type JobRow = {
     vehicle_makes: { name: string } | null;
     vehicle_models: { name: string } | null;
   } | null;
-  customers: { id: string; name: string; phone: string | null } | null;
+  customers: { id: string; name: string; phone: string | null; gstin: string | null; address: string | null } | null;
   job_card_photos: { id: string; kind: PhotoKind; storage_path: string }[];
 };
 
@@ -58,7 +64,7 @@ async function Job({ params, searchParams }: Props) {
   const { data, error } = await supabase
     .from("job_cards")
     .select(
-      "id, workshop_id, job_no, status, opened_at, promised_at, odometer_km, fuel_level_pct, customer_remark, belongings, vin_at_open, checkin_signature_path, checkin_signed_name, checkin_signed_at, vehicles(id, registration_no, make_text, model_text, vehicle_makes(name), vehicle_models(name)), customers(id, name, phone), job_card_photos(id, kind, storage_path)",
+      "id, workshop_id, job_no, status, source, total_amount, received_amount, opened_at, promised_at, odometer_km, fuel_level_pct, customer_remark, belongings, vin_at_open, checkin_signature_path, checkin_signed_name, checkin_signed_at, vehicles(id, registration_no, make_text, model_text, vehicle_makes(name), vehicle_models(name)), customers(id, name, phone, gstin, address), job_card_photos(id, kind, storage_path)",
     )
     .eq("id", id)
     .eq("workshop_id", active.workshopId)
@@ -66,6 +72,10 @@ async function Job({ params, searchParams }: Props) {
   if (error && error.code !== "22P02") throw new Error(error.message);
   if (!data) notFound();
   const job = data as unknown as JobRow;
+  // Fails quietly until the billing database update adds state_code.
+  const { data: outlet } = await supabase.from("workshops").select("gstin, state_code").eq("id", job.workshop_id).maybeSingle();
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
 
   const paths = [...job.job_card_photos.map((p) => p.storage_path), ...(job.checkin_signature_path ? [job.checkin_signature_path] : [])];
   const urls = new Map<string, string>();
@@ -112,6 +122,26 @@ async function Job({ params, searchParams }: Props) {
         )}
       </section>
 
+      <StatusControl jobId={job.id} status={job.status} role={active.role} due={Number(job.total_amount) - Number(job.received_amount)} />
+
+      <BillingSection
+        role={active.role}
+        origin={origin}
+        job={{
+          id: job.id,
+          workshopId: job.workshop_id,
+          jobNo: job.job_no,
+          status: job.status,
+          source: job.source,
+          registrationNo: job.vehicles?.registration_no ?? null,
+          customer: showCustomer && job.customers ? job.customers : null,
+          supplierState: outlet?.gstin?.slice(0, 2) ?? outlet?.state_code ?? null,
+          totalAmount: Number(job.total_amount),
+          receivedAmount: Number(job.received_amount),
+        }}
+      />
+
+      <h2 className="mt-2 text-xl font-semibold">Check-in</h2>
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Odometer" value={job.odometer_km != null ? <span className="num">{formatKm(job.odometer_km)}</span> : "Not recorded"} />
         <Stat
@@ -185,7 +215,6 @@ async function Job({ params, searchParams }: Props) {
         </section>
       )}
 
-      <p className="text-sm text-muted">Estimates, technician assignment and the status board come next.</p>
     </div>
   );
 }

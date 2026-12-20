@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const STAFF_PATHS = ["/dashboard", "/team", "/vehicles", "/customers", "/jobs"];
+const STAFF_PATHS = ["/dashboard", "/team", "/vehicles", "/customers", "/jobs", "/billing", "/invoices", "/parts"];
 
 // Refreshes the Supabase session cookie on each request, sends signed-out
 // visitors of staff pages to sign-in, and signed-in visitors of /login on.
