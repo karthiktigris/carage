@@ -41,7 +41,7 @@ Migrations live in `supabase/migrations/` and are plain SQL, applied in filename
 | `…05_billing_and_imports` | Invoices, payments, import runs and import issues |
 | `…06_rls` | Row-level security on every table |
 | `…07_reference_data` | Indian car makes with common misspellings; general insurers with alias spellings |
-| `20261220…01_auth_roles` | Networks (franchise groups) and head-office members, per-role access rules, staff invites, master vehicle record and network service history |
+| `20261220…02_auth_roles` | Networks (franchise groups) and head-office members, per-role access rules, staff invites, master vehicle record and network service history |
 
 Design rules carried from the v0 spec:
 
