@@ -1,6 +1,7 @@
 // "Coming up" items for a car: dates from the owner's own entries and the
 // workshop's records, sorted with the most urgent first.
-import { daysUntil } from "../format";
+import { daysUntil, formatKm } from "../format";
+import type { PlanItem } from "./plan";
 
 export type Urgency = "overdue" | "due" | "soon" | "later";
 export type ReminderKind = "service" | "insurance" | "puc" | "battery" | "plan";
@@ -61,4 +62,29 @@ export function dateReminders(input: DateInputs, now = new Date()): Reminder[] {
     push("battery", "Battery check", addMonths(input.batteryFittedOn, BATTERY_CHECK_AFTER_MONTHS), () => "Batteries usually need a load test after 3 years");
   }
   return out.sort((a, b) => a.rank - b.rank);
+}
+
+/** Service plan items worth showing in "Coming up": anything not "later". */
+export function planReminders(plan: PlanItem[]): Reminder[] {
+  return plan
+    .filter((p) => p.urgency !== "later")
+    .map((p) => {
+      const byKm = p.kmLeft != null && (p.daysLeft == null || p.kmLeft / 35 < p.daysLeft);
+      const detail = byKm
+        ? p.kmLeft! < 0
+          ? `Was due at ${formatKm(p.dueKm)}`
+          : `Due at ${formatKm(p.dueKm)}, in ${formatKm(p.kmLeft)}`
+        : p.lastDoneOn
+          ? "Due"
+          : "No record of this yet. Due";
+      return {
+        kind: p.key === "battery" ? ("battery" as const) : ("plan" as const),
+        title: p.title,
+        detail,
+        date: byKm ? null : p.dueOn,
+        urgency: p.urgency,
+        // ~35 km a day is a typical city car; puts km-based items among dated ones.
+        rank: byKm ? Math.round(p.kmLeft! / 35) : (p.daysLeft ?? 0),
+      };
+    });
 }

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
-import { getGarage, laterDate } from "@/lib/drvyn/data";
-import { dateReminders } from "@/lib/drvyn/reminders";
+import { carReminders, getCarPlan, getGarage } from "@/lib/drvyn/data";
 import { CarSummary } from "../_components/car-summary";
 import { ReminderList } from "../_components/reminder-list";
 
@@ -35,19 +34,19 @@ export default async function GaragePage() {
         </section>
       )}
 
-      {cars.map((car) => {
-        const reminders = dateReminders({
-          nextServiceDueOn: car.facts?.next_service_due_on ?? null,
-          insuranceExpiryOn: laterDate(car.insurance_expiry_on, car.facts?.insurance_expiry_on),
-          pucExpiryOn: laterDate(car.puc_expiry_on, car.facts?.puc_expiry_on),
-          batteryFittedOn: car.battery_fitted_on,
-        });
+      {(await Promise.all(cars.map(async (car) => ({ car, ...(await getCarPlan(car)) })))).map(({ car, plan }) => {
+        const reminders = carReminders(car, plan);
         return (
           <section key={car.id} className="flex flex-col gap-3">
             <CarSummary car={car} href={`/drvyn/cars/${car.id}`} />
             <div className="card overflow-hidden">
               <h2 className="px-4 pt-3.5 pb-2.5 text-lg font-semibold">Coming up</h2>
               <ReminderList items={reminders.slice(0, 4)} empty="Nothing due yet. Add your insurance and PUC dates to get reminders." />
+              {reminders.length > 4 && (
+                <Link href={`/drvyn/cars/${car.id}`} className="btn-link border-t border-line px-4 py-2">
+                  {reminders.length - 4} more
+                </Link>
+              )}
             </div>
           </section>
         );

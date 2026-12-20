@@ -18,8 +18,22 @@ insert into public.customers (id, workshop_id, name, phone) values
   ('22000000-0000-0000-0000-000000000001', '12000000-0000-0000-0000-000000000001', 'Earlier Owner', '9876500000'),
   ('22000000-0000-0000-0000-000000000002', '12000000-0000-0000-0000-000000000001', 'Priya Raman', '9876522222'),
   ('22000000-0000-0000-0000-000000000003', '12000000-0000-0000-0000-000000000001', 'Next Owner', '9876533333');
-insert into public.vehicles (id, workshop_id, customer_id, registration_no, vin_status, source, legacy_ref, odometer_km, odometer_recorded_on) values
-  ('32000000-0000-0000-0000-000000000001', '12000000-0000-0000-0000-000000000001', '22000000-0000-0000-0000-000000000002', 'TN37BC9453', 'pending', 'okmechanic', 'dv1', 41020, '2026-10-12');
+insert into public.vehicles (id, workshop_id, customer_id, registration_no, vin_status, source, legacy_ref, odometer_km, odometer_recorded_on, model_text) values
+  ('32000000-0000-0000-0000-000000000001', '12000000-0000-0000-0000-000000000001', '22000000-0000-0000-0000-000000000002', 'TN37BC9453', 'pending', 'okmechanic', 'dv1', 41020, '2026-10-12', 'Swift');
+-- Five other Swifts that had spark plugs changed (at 30k..70k km), and four that had a clutch (too few to show).
+insert into public.vehicles (workshop_id, customer_id, registration_no, vin_status, source, legacy_ref, model_text)
+select '12000000-0000-0000-0000-000000000001', '22000000-0000-0000-0000-000000000001', 'TN01ZZ000' || g, 'pending', 'okmechanic', 'peer' || g, 'SWIFT'
+from generate_series(1, 5) g;
+insert into public.job_cards (id, workshop_id, job_no, customer_id, vehicle_id, source, legacy_ref, odometer_km)
+select ('43000000-0000-0000-0000-00000000000' || g)::uuid, '12000000-0000-0000-0000-000000000001', 'RP' || g, '22000000-0000-0000-0000-000000000001',
+       (select id from public.vehicles where legacy_ref = 'peer' || g), 'okmechanic', 'pj' || g, 20000 + g * 10000
+from generate_series(1, 5) g;
+insert into public.job_card_lines (workshop_id, job_card_id, line_type, description)
+select '12000000-0000-0000-0000-000000000001', ('43000000-0000-0000-0000-00000000000' || g)::uuid, 'part', 'SPARK PLUG IRIDIUM'
+from generate_series(1, 5) g;
+insert into public.job_card_lines (workshop_id, job_card_id, line_type, description)
+select '12000000-0000-0000-0000-000000000001', ('43000000-0000-0000-0000-00000000000' || g)::uuid, 'labour', 'Clutch overhaul'
+from generate_series(1, 4) g;
 insert into public.job_cards (id, workshop_id, job_no, customer_id, vehicle_id, source, legacy_ref, opened_at, total_amount, status) values
   ('42000000-0000-0000-0000-000000000001', '12000000-0000-0000-0000-000000000001', 'RO1', '22000000-0000-0000-0000-000000000001', '32000000-0000-0000-0000-000000000001', 'okmechanic', 'dj1', '2024-01-10', 4000, 'invoiced'),
   ('42000000-0000-0000-0000-000000000002', '12000000-0000-0000-0000-000000000001', 'RO2', '22000000-0000-0000-0000-000000000002', '32000000-0000-0000-0000-000000000001', 'okmechanic', 'dj2', '2025-01-10', 5640, 'invoiced'),
@@ -74,9 +88,27 @@ begin
   exception when insufficient_privilege then null;
   end;
   insert into public.owner_cars (user_id, registration_no) values ('00000000-0000-0000-0000-0000000000d1', 'KA01AB1234');
+
+  -- Cars like yours: spark plugs from 5 Swifts (median 50,000 km), clutch hidden with only 4.
+  select * into r from public.owner_car_insights((select id from public.owner_cars where identity_id is not null)) where item_key = 'spark_plugs';
+  assert r.cars = 5 and r.median_first_km = 50000, format('spark plug insight wrong: %s', r);
+  select count(*) into n from public.owner_car_insights((select id from public.owner_cars where identity_id is not null)) where item_key = 'clutch';
+  assert n = 0, 'figures backed by fewer than 5 cars stay hidden';
+
+  -- Reminder consent goes to the linked customer record.
+  perform public.owner_set_consent('reminders', false);
+end;
+$$;
+reset role;
+do $$
+begin
+  assert (select granted from public.customer_consents
+          where customer_id = '22000000-0000-0000-0000-000000000002' and purpose = 'reminders' and channel = 'drvyn_app') = false,
+         'consent recorded on the linked customer';
 end;
 $$;
 
+set local role authenticated;
 -- Someone else sees nothing, and typing the plate gives them nothing either.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d2', true);
 do $$

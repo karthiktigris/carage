@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
-import { getCar, getHistory, laterDate } from "@/lib/drvyn/data";
-import { dateReminders } from "@/lib/drvyn/reminders";
+import { carReminders, getCar, getCarPlan } from "@/lib/drvyn/data";
 import { CarSummary } from "../../_components/car-summary";
 import { HistoryList } from "../../_components/history-list";
 import { ReminderList } from "../../_components/reminder-list";
@@ -16,13 +15,8 @@ export default async function CarPage({ params }: Props) {
   const { id } = await params;
   const car = await getCar(id);
   if (!car) notFound();
-  const history = car.identity_id ? await getHistory(car.id) : [];
-  const reminders = dateReminders({
-    nextServiceDueOn: car.facts?.next_service_due_on ?? null,
-    insuranceExpiryOn: laterDate(car.insurance_expiry_on, car.facts?.insurance_expiry_on),
-    pucExpiryOn: laterDate(car.puc_expiry_on, car.facts?.puc_expiry_on),
-    batteryFittedOn: car.battery_fitted_on,
-  });
+  const { history, plan } = await getCarPlan(car);
+  const reminders = carReminders(car, plan);
 
   return (
     <>
@@ -32,6 +26,10 @@ export default async function CarPage({ params }: Props) {
       </Link>
       <CarSummary car={car} />
       <div className="grid grid-cols-2 gap-2">
+        <Link href={`/drvyn/cars/${car.id}/plan`} className="btn-secondary btn-sm">
+          <Icon name="list" size={18} />
+          Service plan
+        </Link>
         <Link href={`/drvyn/cars/${car.id}/edit`} className="btn-secondary btn-sm">
           <Icon name="pen" size={18} />
           Update details

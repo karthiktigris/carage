@@ -13,7 +13,9 @@ export default function OwnerAppLayout({ children }: { children: React.ReactNode
       <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-5 px-5 pt-5 pb-28">
         <Suspense fallback={<p className="text-muted">Loading…</p>}>{children}</Suspense>
       </main>
-      <OwnerNav />
+      <Suspense fallback={null}>
+        <OwnerNav />
+      </Suspense>
     </>
   );
 }

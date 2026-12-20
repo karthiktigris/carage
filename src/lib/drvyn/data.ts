@@ -5,7 +5,9 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { GarageCar, HistoryVisit, OwnerCar, WorkshopFacts } from "./car";
+import { bestOdometer, laterDate, type GarageCar, type HistoryVisit, type OwnerCar, type WorkshopFacts } from "./car";
+import { buildPlan, type Insight, type PlanItem, type ScheduleItem } from "./plan";
+import { dateReminders, planReminders, type Reminder } from "./reminders";
 
 export * from "./car";
 
@@ -62,3 +64,36 @@ export const getHistory = cache(async (carId: string): Promise<HistoryVisit[]> =
     total_amount: v.total_amount == null ? null : Number(v.total_amount),
   }));
 });
+
+export const getSchedule = cache(async (): Promise<ScheduleItem[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("service_schedule_items")
+    .select("item_key, title, make_id, model_id, fuel_type, interval_km, interval_months, match_pattern, why, source, sort");
+  if (error) throw new Error(`Could not load service schedules: ${error.message}`);
+  return (data ?? []) as ScheduleItem[];
+});
+
+/** History, schedule and network figures for one car, turned into its plan. */
+export const getCarPlan = cache(async (car: GarageCar) => {
+  const supabase = await createClient();
+  const [history, schedule, { data: insights }] = await Promise.all([
+    car.identity_id ? getHistory(car.id) : Promise.resolve([] as HistoryVisit[]),
+    getSchedule(),
+    supabase.rpc("owner_car_insights", { p_car: car.id }),
+  ]);
+  const odo = bestOdometer(car, car.facts);
+  const plan = buildPlan(car, schedule, history, odo.km, (insights ?? []) as Insight[]);
+  return { history, plan, odometerKm: odo.km };
+});
+
+/** Everything coming up for a car: dates and service plan items, most urgent first. */
+export function carReminders(car: GarageCar, plan: PlanItem[]): Reminder[] {
+  const dates = dateReminders({
+    nextServiceDueOn: car.facts?.next_service_due_on ?? null,
+    insuranceExpiryOn: laterDate(car.insurance_expiry_on, car.facts?.insurance_expiry_on),
+    pucExpiryOn: laterDate(car.puc_expiry_on, car.facts?.puc_expiry_on),
+    batteryFittedOn: car.battery_fitted_on,
+  }).filter((r) => !(r.kind === "battery" && plan.some((p) => p.key === "battery")));
+  return [...dates, ...planReminders(plan)].sort((a, b) => a.rank - b.rank);
+}
