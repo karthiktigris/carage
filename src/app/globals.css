@@ -90,6 +90,16 @@
   @apply font-mono tabular-nums;
 }
 
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  body {
+    background: white;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

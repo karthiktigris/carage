@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const STAFF_PATHS = ["/dashboard", "/team", "/vehicles", "/customers", "/jobs", "/bookings"];
+const STAFF_PATHS = ["/dashboard", "/team", "/vehicles", "/customers", "/jobs", "/bookings", "/billing", "/invoices", "/parts"];
 // DRVYN owner app: everything under /drvyn/ except invite
 // links, and the app's static files (manifest, service worker, icons).
 const OWNER_PUBLIC = ["/drvyn/invite", "/drvyn/sw.js", "/drvyn/manifest.webmanifest", "/drvyn/offline"];

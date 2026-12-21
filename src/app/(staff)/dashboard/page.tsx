@@ -8,6 +8,10 @@ import { StatusChip } from "@/components/status-chip";
 import { getStaffContext, type Outlet } from "@/lib/auth/dal";
 import { can } from "@/lib/auth/roles";
 import { getOpenJobs, getTodayCounts } from "@/lib/data/jobs";
+import { getMoneySummary, getNotInvoicedCount } from "@/lib/data/billing";
+import { formatMoney } from "@/lib/billing/gst";
+import { compareToLastMonth, DUE_BUCKET_LABELS, PAYMENT_METHOD_LABELS, type DueBucket } from "@/lib/billing/money";
+import { todayInIndia } from "@/lib/format";
 import {
   describeAttention,
   needsAttention,
@@ -86,9 +90,16 @@ async function Workshop({ outlet, now }: { outlet: Outlet; now: Date }) {
   const [jobs, todayCounts] = await Promise.all([getOpenJobs(outlet.workshopId), getTodayCounts(outlet.workshopId, now)]);
   const summary = summarize(jobs, now);
   const attention = needsAttention(jobs, now);
+  const money = can(outlet.role, "billing.read") && (
+    <Suspense fallback={<p className="text-muted">Loading money…</p>}>
+      <MoneyToday outlet={outlet} now={now} />
+    </Suspense>
+  );
+  const accountsFirst = outlet.role === "accounts";
 
   return (
     <>
+      {accountsFirst && money}
       <section className="flex flex-col gap-3" aria-labelledby="today-heading">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 id="today-heading" className="text-xl font-semibold">Today</h2>
@@ -98,6 +109,8 @@ async function Workshop({ outlet, now }: { outlet: Outlet; now: Date }) {
         </div>
         <Tiles summary={summary} />
       </section>
+
+      {!accountsFirst && money}
 
       <StageStrip summary={summary} />
 
@@ -250,5 +263,79 @@ async function RecentCheckIns({ workshopId }: { workshopId: string }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Money today. Advisors see only today's collections; owners, managers, accounts and viewers see it all. */
+async function MoneyToday({ outlet, now }: { outlet: Outlet; now: Date }) {
+  const today = todayInIndia(now);
+  const [m, notInvoiced] = await Promise.all([getMoneySummary(outlet.workshopId, today), getNotInvoicedCount(outlet.workshopId)]);
+  if (!m) return null;
+  const full = outlet.role !== "advisor";
+  const versus = compareToLastMonth(m.monthToDate);
+  const methods = m.collectedToday.byMethod.map((b) => `${PAYMENT_METHOD_LABELS[b.method] ?? b.method} ${formatMoney(b.amount)}`).join(" · ");
+
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="money-heading">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="money-heading" className="text-xl font-semibold">Money today</h2>
+        <Link href="/billing" className="btn-link text-sm">
+          Billing
+          <Icon name="arrowRight" size={16} />
+        </Link>
+      </div>
+      <ul className={`grid gap-3 ${full ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-2"}`}>
+        {full && (
+          <MoneyTile label="Billed today" href="/billing?view=today" value={m.billedToday.amount}
+            note={`${m.billedToday.count} invoice${m.billedToday.count === 1 ? "" : "s"}`} />
+        )}
+        <MoneyTile label="Collected today" href="/billing?view=today" value={m.collectedToday.amount} note={methods || "Nothing yet"} />
+        {full && (
+          <MoneyTile
+            label="Still due"
+            href="/billing"
+            value={m.dues.amount}
+            tone={m.dues.buckets.over_30 > 0 ? "danger" : undefined}
+            note={
+              m.dues.count
+                ? (Object.keys(DUE_BUCKET_LABELS) as DueBucket[])
+                    .filter((b) => m.dues.buckets[b] > 0)
+                    .map((b) => `${DUE_BUCKET_LABELS[b]} ${formatMoney(m.dues.buckets[b])}`)
+                    .join(" · ")
+                : "All invoices paid"
+            }
+          />
+        )}
+        {full && (
+          <MoneyTile label="Billed this month" href="/billing?view=all" value={m.monthToDate.amount} note={versus ?? "Nothing billed last month to compare"} />
+        )}
+        {!full && notInvoiced > 0 && (
+          <li>
+            <Link href="/billing" className="card flex h-full min-h-28 flex-col justify-between gap-2 p-4 hover:border-line-strong">
+              <span className="text-sm font-medium text-muted">Ready but not invoiced</span>
+              <span className="num text-3xl font-semibold">{notInvoiced}</span>
+            </Link>
+          </li>
+        )}
+      </ul>
+      {full && notInvoiced > 0 && (
+        <Link href="/billing" className="card flex items-center justify-between gap-3 border-amber-200 bg-amber-50 p-4 font-medium text-amber-900 hover:border-amber-300">
+          <span><span className="num">{notInvoiced}</span> car{notInvoiced === 1 ? " is" : "s are"} ready or delivered without an invoice</span>
+          <Icon name="arrowRight" size={18} />
+        </Link>
+      )}
+    </section>
+  );
+}
+
+function MoneyTile({ label, value, note, href, tone }: { label: string; value: number; note: string; href: string; tone?: "danger" }) {
+  return (
+    <li>
+      <Link href={href} className="card flex h-full min-h-28 flex-col justify-between gap-2 p-4 transition-colors duration-150 hover:border-line-strong">
+        <span className="text-sm font-medium text-muted">{label}</span>
+        <span className={`num text-3xl font-semibold ${tone === "danger" ? "text-danger-ink" : "text-ink"}`}>{formatMoney(value).replace(/\.00$/, "")}</span>
+        <span className="text-sm text-ink-soft">{note}</span>
+      </Link>
+    </li>
   );
 }

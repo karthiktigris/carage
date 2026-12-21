@@ -12,7 +12,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
         <Suspense fallback={<StaffHeaderFallback />}>
           <StaffHeader />
         </Suspense>
-        <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-10">
+        <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-10 print:max-w-none print:p-0">
           <Suspense fallback={<p className="text-muted">Loading…</p>}>{children}</Suspense>
         </main>
       </div>
