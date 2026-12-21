@@ -11,6 +11,7 @@ export async function StaffNav() {
     { href: "/jobs", label: "Jobs", icon: "jobs" },
   ];
   if (active && can(active.role, "customers.read")) items.push({ href: "/vehicles", label: "Vehicles", icon: "car" });
+  if (active && can(active.role, "customers.read")) items.push({ href: "/follow-ups", label: "Follow-ups", icon: "bell" });
   if (active && can(active.role, "customers.read")) items.push({ href: "/bookings", label: "Bookings", icon: "calendar" });
   if (active && can(active.role, "team.manage")) items.push({ href: "/team", label: "Team", icon: "team" });
 
