@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import { NewFollowUpForm } from "../../follow-ups/add-follow-up";
 import { VehicleCard } from "../../vehicles/vehicle-card";
 import { ConsentRow, NotesForm, VehicleActiveForm } from "./crm-forms";
+import { DrvynInvite } from "./drvyn-invite";
 
 export const metadata: Metadata = { title: "Customer · Carage" };
 
@@ -42,12 +43,10 @@ async function Customer({ params }: Props) {
   if (error && error.code !== "22P02") throw new Error(error.message);
   if (!c) notFound();
 
-  const { data: vehicles } = await supabase
-    .from("vehicles")
-    .select(VEHICLE_COLUMNS)
-    .eq("workshop_id", active.workshopId)
-    .eq("customer_id", id)
-    .order("registration_no");
+  const [{ data: vehicles }, { count: drvynLinks }] = await Promise.all([
+    supabase.from("vehicles").select(VEHICLE_COLUMNS).eq("workshop_id", active.workshopId).eq("customer_id", id).order("registration_no"),
+    supabase.from("owner_links").select("id", { count: "exact", head: true }).eq("customer_id", id),
+  ]);
   const canAdd = can(active.role, "vehicles.write");
   const rows = (vehicles ?? []) as unknown as VehicleRow[];
 
@@ -88,6 +87,14 @@ async function Customer({ params }: Props) {
             {c.gstin && (<div><dt className="text-sm text-muted">GSTIN</dt><dd className="num">{c.gstin}</dd></div>)}
           </dl>
         </section>
+      )}
+
+      {can(active.role, "customers.write") && (
+        <DrvynInvite customerId={c.id} phone={c.phone} firstName={c.name.split(" ")[0]} linked={(drvynLinks ?? 0) > 0} />
+      )}
+
+      {can(active.role, "customers.write") && (
+        <DrvynInvite customerId={c.id} phone={c.phone} firstName={c.name.split(" ")[0]} linked={(drvynLinks ?? 0) > 0} />
       )}
 
       <section className="flex flex-col gap-3">
