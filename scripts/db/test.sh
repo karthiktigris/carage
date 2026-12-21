@@ -15,3 +15,4 @@ done
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/roles_test.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/check_in_test.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/drvyn_test.sql

@@ -110,6 +110,10 @@ export async function checkIn(_prev: CheckInState, fd: FormData): Promise<CheckI
   });
   if (error) return { errors: { form: friendly(error.message) } };
 
+  // Booked from the DRVYN app: mark the request as checked in on this job card.
+  const bookingId = text(fd, "bookingId");
+  if (bookingId) await supabase.rpc("staff_booking_checked_in", { p_booking: bookingId, p_job: d.jobId });
+
   // Consent for WhatsApp service updates (DPDP: logged per purpose).
   if (fd.get("whatsappConsent") === "on" && customerId) {
     await supabase.from("customer_consents").insert({

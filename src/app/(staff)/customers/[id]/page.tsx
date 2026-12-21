@@ -9,6 +9,7 @@ import { VEHICLE_COLUMNS, type VehicleRow } from "@/lib/data/vehicles";
 import { formatDate, formatPhone } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { VehicleCard } from "../../vehicles/vehicle-card";
+import { DrvynInvite } from "./drvyn-invite";
 
 export const metadata: Metadata = { title: "Customer · Carage" };
 
@@ -36,9 +37,10 @@ async function Customer({ params }: Props) {
   if (error && error.code !== "22P02") throw new Error(error.message);
   if (!c) notFound();
 
-  const [{ data: vehicles }, { count: visits }] = await Promise.all([
+  const [{ data: vehicles }, { count: visits }, { count: drvynLinks }] = await Promise.all([
     supabase.from("vehicles").select(VEHICLE_COLUMNS).eq("workshop_id", active.workshopId).eq("customer_id", id).order("registration_no"),
     supabase.from("job_cards").select("id", { count: "exact", head: true }).eq("workshop_id", active.workshopId).eq("customer_id", id),
+    supabase.from("owner_links").select("id", { count: "exact", head: true }).eq("customer_id", id),
   ]);
   const canAdd = can(active.role, "vehicles.write");
 
@@ -75,6 +77,10 @@ async function Customer({ params }: Props) {
             {c.gstin && (<div><dt className="text-sm text-muted">GSTIN</dt><dd className="num">{c.gstin}</dd></div>)}
           </dl>
         </section>
+      )}
+
+      {can(active.role, "customers.write") && (
+        <DrvynInvite customerId={c.id} phone={c.phone} firstName={c.name.split(" ")[0]} linked={(drvynLinks ?? 0) > 0} />
       )}
 
       <section className="flex flex-col gap-3">
