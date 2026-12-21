@@ -7,6 +7,14 @@ import { formatDate } from "@/lib/format";
 import { applyScan, scanDocument, type ScanState } from "./actions";
 
 const MAX_SIDE = 2000;
+const MAX_FILES = 3;
+const PDF_PAGES = 2;
+
+function canvasToJpeg(canvas: HTMLCanvasElement, name: string): Promise<File | null> {
+  return new Promise((resolve) =>
+    canvas.toBlob((blob) => resolve(blob ? new File([blob], name, { type: "image/jpeg" }) : null), "image/jpeg", 0.85),
+  );
+}
 
 /** Phone photos are large; shrink them to a size that reads well and uploads fast. */
 async function shrinkImage(file: File): Promise<File> {
@@ -18,11 +26,49 @@ async function shrinkImage(file: File): Promise<File> {
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);
     canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-    return blob ? new File([blob], "scan.jpg", { type: "image/jpeg" }) : file;
+    return (await canvasToJpeg(canvas, "scan.jpg")) ?? file;
   } catch {
     return file;
   }
+}
+
+/** Turns the first pages of a PDF into photos, so any reading service can take them. */
+async function pdfToImages(file: File): Promise<File[]> {
+  const pdfjs = await import("pdfjs-dist");
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  const pages: File[] = [];
+  try {
+    const doc = await task.promise;
+    for (let n = 1; n <= Math.min(doc.numPages, PDF_PAGES); n++) {
+      const page = await doc.getPage(n);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(3, MAX_SIDE / Math.max(base.width, base.height)) });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      await page.render({ canvas, viewport, background: "#ffffff" }).promise;
+      const jpeg = await canvasToJpeg(canvas, `page-${n}.jpg`);
+      if (jpeg) pages.push(jpeg);
+    }
+  } finally {
+    await task.destroy();
+  }
+  return pages;
+}
+
+async function prepare(picked: File[]): Promise<File[]> {
+  const out: File[] = [];
+  for (const file of picked) {
+    if (file.type === "application/pdf") {
+      try {
+        out.push(...(await pdfToImages(file)));
+      } catch {
+        out.push(file); // let the server say it can't read it
+      }
+    } else out.push(await shrinkImage(file));
+  }
+  return out.slice(0, MAX_FILES);
 }
 
 const FUEL_LABEL: Record<string, string> = { petrol: "Petrol", diesel: "Diesel", cng: "CNG", lpg: "LPG", electric: "Electric", hybrid: "Hybrid" };
@@ -42,16 +88,16 @@ export function ScanForm({ carId, initialKind }: { carId: string; initialKind: S
   const busy = pending || preparing;
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const picked = e.target.files?.[0];
+    const picked = Array.from(e.target.files ?? []);
     const form = formRef.current;
-    if (!picked || !form) return;
+    if (picked.length === 0 || !form) return;
     setPreparing(true);
-    const file = await shrinkImage(picked);
+    const files = await prepare(picked);
     setPreparing(false);
     const fd = new FormData();
     fd.set("carId", carId);
     fd.set("kind", kind);
-    fd.set("file", file);
+    for (const file of files) fd.append("file", file);
     e.target.value = "";
     formAction(fd);
   }
@@ -76,11 +122,13 @@ export function ScanForm({ carId, initialKind }: { carId: string; initialKind: S
       </div>
 
       <form ref={formRef} className="card flex flex-col gap-3 p-4" onSubmit={(e) => e.preventDefault()}>
-        <p className="text-sm text-muted">{SCAN_KIND_LABEL[kind].hint}</p>
+        <p className="text-sm text-muted">
+          {SCAN_KIND_LABEL[kind].hint}. You can pick up to {MAX_FILES} photos, like the front and back.
+        </p>
         <label className={`btn-primary ${busy ? "pointer-events-none opacity-60" : ""}`}>
           <Icon name="camera" size={20} />
           {preparing ? "Preparing…" : pending ? "Reading…" : "Take a photo or choose a file"}
-          <input type="file" accept="image/*,application/pdf" className="sr-only" onChange={onFile} disabled={busy} />
+          <input type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={onFile} disabled={busy} />
         </label>
         {pending && <p className="text-sm text-muted">This takes a few seconds.</p>}
         {!busy && state.error && state.kind === kind && (
