@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/drvyn/data";
+import { prefillNewCar } from "@/lib/drvyn/scan";
+import { readDocument, scanFilesFrom } from "@/lib/drvyn/scan-ai";
 import { todayInIndia } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { isStandardRegistration, normalizeRegistration } from "@/lib/vehicle/registration";
@@ -110,4 +112,20 @@ export async function markSold(fd: FormData) {
   await supabase.from("owner_cars").update({ sold_on: todayInIndia() }).eq("id", id);
   revalidatePath("/drvyn/garage");
   redirect("/drvyn/garage");
+}
+
+export type PrefillState = { error?: string; values?: Record<string, string>; filled?: string[]; warnings?: string[]; at?: number };
+
+/** Reads an RC or policy photo to fill in the "Add your car" form. Nothing is saved here. */
+export async function scanNewCar(_prev: PrefillState, fd: FormData): Promise<PrefillState> {
+  await requireOwner();
+  const upload = await scanFilesFrom(fd);
+  if ("error" in upload) return { error: upload.error };
+  const outcome = await readDocument(null, upload.files);
+  if (!outcome.ok) return { error: outcome.error };
+  const supabase = await createClient();
+  const { data: makes } = await supabase.from("vehicle_makes").select("id, name");
+  const prefill = prefillNewCar(outcome.result, makes ?? [], todayInIndia());
+  if (prefill.filled.length === 0) return { error: "We couldn't read any car details from that. Try a clearer photo of the RC or policy, or type them in." };
+  return { ...prefill, at: Date.now() };
 }

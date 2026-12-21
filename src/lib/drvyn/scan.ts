@@ -186,3 +186,46 @@ export function parseConfirmed(field: ScanField, raw: string, today: string): st
 }
 
 export const SCAN_FIELDS: ScanField[] = ["insurance_expiry_on", "puc_expiry_on", "vin", "manufacture_year", "fuel_type", "battery_fitted_on"];
+
+/** Values for the "Add your car" form from a scanned RC or policy. Only what was read cleanly. */
+export function prefillNewCar(
+  result: ScanResult,
+  makes: { id: string; name: string }[],
+  today: string,
+): { values: Record<string, string>; filled: string[]; warnings: string[] } {
+  const values: Record<string, string> = {};
+  const filled: string[] = [];
+  const warnings: string[] = [];
+  const put = (key: string, label: string, value: string | null | undefined) => {
+    if (!value) return;
+    values[key] = value;
+    filled.push(label);
+  };
+
+  if (result.document === "other") warnings.push("This doesn't look like an RC or insurance policy. Check everything before saving.");
+
+  put("plate", "number plate", result.registration_no ? normalizeRegistration(result.registration_no) : null);
+
+  const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+  if (result.make) {
+    const doc = words(result.make);
+    const make = makes.find((m) => {
+      const name = words(m.name);
+      return name.length > 0 && (name.every((w) => doc.includes(w)) || doc[0] === name[0]);
+    });
+    if (make) put("makeId", "make", make.id);
+  }
+  put("model", "model", result.model?.trim() || null);
+
+  if (result.vin) {
+    const c = checkVin(result.vin);
+    if (c.ok) put("vin", "VIN", c.vin);
+    else warnings.push(`The VIN read as ${result.vin}, which isn't a valid 17-character VIN. Check it on the RC.`);
+  }
+  put("fuel", "fuel", result.fuel_type);
+  const year = result.manufacture_year;
+  if (year && Number.isInteger(year) && year >= 1950 && year <= Number(today.slice(0, 4)) + 1) put("year", "year made", String(year));
+  put("insuranceExpiry", "insurance expiry", cleanDate(result.insurance_expiry, today));
+  put("pucExpiry", "PUC expiry", cleanDate(result.puc_expiry, today));
+  return { values, filled, warnings };
+}

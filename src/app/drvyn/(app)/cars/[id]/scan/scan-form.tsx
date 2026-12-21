@@ -4,72 +4,8 @@ import { useActionState, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { SCAN_KINDS, SCAN_KIND_LABEL, type Proposal, type ScanKind } from "@/lib/drvyn/scan";
 import { formatDate } from "@/lib/format";
+import { prepareScanFiles, SCAN_PICK_MAX } from "../../scan-files";
 import { applyScan, scanDocument, type ScanState } from "./actions";
-
-const MAX_SIDE = 2000;
-const MAX_FILES = 3;
-const PDF_PAGES = 2;
-
-function canvasToJpeg(canvas: HTMLCanvasElement, name: string): Promise<File | null> {
-  return new Promise((resolve) =>
-    canvas.toBlob((blob) => resolve(blob ? new File([blob], name, { type: "image/jpeg" }) : null), "image/jpeg", 0.85),
-  );
-}
-
-/** Phone photos are large; shrink them to a size that reads well and uploads fast. */
-async function shrinkImage(file: File): Promise<File> {
-  if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
-  try {
-    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return (await canvasToJpeg(canvas, "scan.jpg")) ?? file;
-  } catch {
-    return file;
-  }
-}
-
-/** Turns the first pages of a PDF into photos, so any reading service can take them. */
-async function pdfToImages(file: File): Promise<File[]> {
-  const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
-  const pages: File[] = [];
-  try {
-    const doc = await task.promise;
-    for (let n = 1; n <= Math.min(doc.numPages, PDF_PAGES); n++) {
-      const page = await doc.getPage(n);
-      const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: Math.min(3, MAX_SIDE / Math.max(base.width, base.height)) });
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
-      await page.render({ canvas, viewport, background: "#ffffff" }).promise;
-      const jpeg = await canvasToJpeg(canvas, `page-${n}.jpg`);
-      if (jpeg) pages.push(jpeg);
-    }
-  } finally {
-    await task.destroy();
-  }
-  return pages;
-}
-
-async function prepare(picked: File[]): Promise<File[]> {
-  const out: File[] = [];
-  for (const file of picked) {
-    if (file.type === "application/pdf") {
-      try {
-        out.push(...(await pdfToImages(file)));
-      } catch {
-        out.push(file); // let the server say it can't read it
-      }
-    } else out.push(await shrinkImage(file));
-  }
-  return out.slice(0, MAX_FILES);
-}
 
 const FUEL_LABEL: Record<string, string> = { petrol: "Petrol", diesel: "Diesel", cng: "CNG", lpg: "LPG", electric: "Electric", hybrid: "Hybrid" };
 
@@ -92,7 +28,7 @@ export function ScanForm({ carId, initialKind }: { carId: string; initialKind: S
     const form = formRef.current;
     if (picked.length === 0 || !form) return;
     setPreparing(true);
-    const files = await prepare(picked);
+    const files = await prepareScanFiles(picked);
     setPreparing(false);
     const fd = new FormData();
     fd.set("carId", carId);
@@ -123,7 +59,7 @@ export function ScanForm({ carId, initialKind }: { carId: string; initialKind: S
 
       <form ref={formRef} className="card flex flex-col gap-3 p-4" onSubmit={(e) => e.preventDefault()}>
         <p className="text-sm text-muted">
-          {SCAN_KIND_LABEL[kind].hint}. You can pick up to {MAX_FILES} photos, like the front and back.
+          {SCAN_KIND_LABEL[kind].hint}. You can pick up to {SCAN_PICK_MAX} photos, like the front and back.
         </p>
         <label className={`btn-primary ${busy ? "pointer-events-none opacity-60" : ""}`}>
           <Icon name="camera" size={20} />

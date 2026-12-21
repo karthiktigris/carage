@@ -3,8 +3,7 @@ import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { requireOwner } from "@/lib/drvyn/data";
 import { createClient } from "@/lib/supabase/server";
-import { addCar } from "../actions";
-import { CarForm } from "../car-form";
+import { NewCarForm } from "./new-car-form";
 
 export const metadata: Metadata = { title: "Add your car" };
 
@@ -24,7 +23,7 @@ export default async function NewCarPage() {
           Cars your workshop already has on file appear on their own. Add any other car here to track reminders and costs.
         </p>
       </div>
-      <CarForm action={addCar} makes={makes ?? []} linked={false} defaults={{}} submitLabel="Add to garage" />
+      <NewCarForm makes={makes ?? []} />
     </>
   );
 }
