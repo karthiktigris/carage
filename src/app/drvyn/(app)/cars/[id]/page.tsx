@@ -25,6 +25,10 @@ export default async function CarPage({ params }: Props) {
         Garage
       </Link>
       <CarSummary car={car} />
+      <Link href={`/drvyn/cars/${car.id}/scan`} className="btn-primary btn-sm">
+        <Icon name="scan" size={18} />
+        Scan insurance, RC, PUC, VIN or battery
+      </Link>
       <div className="grid grid-cols-2 gap-2">
         <Link href={`/drvyn/cars/${car.id}/plan`} className="btn-secondary btn-sm">
           <Icon name="list" size={18} />
@@ -38,7 +42,7 @@ export default async function CarPage({ params }: Props) {
 
       <section className="card overflow-hidden">
         <h2 className="px-4 pt-3.5 pb-2.5 text-lg font-semibold">Coming up</h2>
-        <ReminderList items={reminders} empty="Nothing due yet. Add your insurance and PUC dates under Update details." />
+        <ReminderList items={reminders} empty="Nothing due yet. Scan your insurance and PUC to get reminders before they run out." />
       </section>
 
       <section className="flex flex-col gap-3">

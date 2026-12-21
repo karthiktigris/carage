@@ -5,12 +5,29 @@ const STAFF_PATHS = ["/dashboard", "/team", "/vehicles", "/customers", "/jobs", 
 // DRVYN owner app: everything under /drvyn/ except invite
 // links, and the app's static files (manifest, service worker, icons).
 const OWNER_PUBLIC = ["/drvyn/invite", "/drvyn/sw.js", "/drvyn/manifest.webmanifest", "/drvyn/offline"];
+// Domains that serve only the owner app (comma-separated in DRVYN_HOSTS).
+const DRVYN_HOSTS = (process.env.DRVYN_HOSTS ?? "app.drvyn.in")
+  .split(",")
+  .map((h) => h.trim().toLowerCase())
+  .filter(Boolean);
 
 // Refreshes the Supabase session cookie on each request, sends signed-out
 // visitors of staff pages to sign-in, and signed-in visitors of /login on.
 // Pages still check the user themselves (src/lib/auth/dal.ts); the database
 // enforces access with row-level security.
 export async function proxy(request: NextRequest) {
+  // On a DRVYN domain the home page is the owner app, and Carage's staff
+  // pages aren't offered.
+  const host = (request.headers.get("host") ?? "").split(":")[0].toLowerCase();
+  if (DRVYN_HOSTS.includes(host)) {
+    const p = request.nextUrl.pathname;
+    if (p === "/" || p === "/login" || STAFF_PATHS.some((s) => p === s || p.startsWith(`${s}/`))) {
+      const to = request.nextUrl.clone();
+      to.pathname = "/drvyn";
+      to.search = "";
+      return NextResponse.redirect(to);
+    }
+  }
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
