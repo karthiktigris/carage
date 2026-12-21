@@ -53,6 +53,7 @@ export function CheckInForm({
   ownerName,
   lastOdometer,
   whatsappOptIn,
+  booking = null,
 }: {
   workshopId: string;
   vehicleId: string;
@@ -61,6 +62,8 @@ export function CheckInForm({
   ownerName: string;
   lastOdometer: number | null;
   whatsappOptIn: boolean;
+  /** Set when checking in a car booked from the DRVYN app. */
+  booking?: { id: string; complaint: string } | null;
 }) {
   const [state, action, pending] = useActionState<CheckInState, FormData>(checkIn, {});
   const [, startTransition] = useTransition();
@@ -170,6 +173,7 @@ export function CheckInForm({
         if (name) markTouched(name);
       }} className="flex flex-col gap-4 pb-24 md:pb-0" noValidate>
       <input type="hidden" name="vehicleId" value={vehicleId} />
+      {booking && <input type="hidden" name="bookingId" value={booking.id} />}
 
       {(vinPending || !hasOwner) && (
         <Section step={++step} title="Vehicle details" hint="Needed before the first job card on this car.">
@@ -240,7 +244,7 @@ export function CheckInForm({
       <Section step={++step} title="Customer's complaint" hint="In the customer's words. Add one line per problem.">
         <label className="label">
           <span className="sr-only">Complaint</span>
-          <textarea name="complaint" rows={3} className="field py-3" placeholder={"Noise from front brakes\nAC not cooling"} />
+          <textarea name="complaint" rows={3} defaultValue={booking?.complaint} className="field py-3" placeholder={"Noise from front brakes\nAC not cooling"} />
         </label>
       </Section>
 

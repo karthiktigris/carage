@@ -12,18 +12,19 @@ import { CheckInForm } from "./check-in-form";
 
 export const metadata: Metadata = { title: "Check in · Carage" };
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ booking?: string }> };
 
-export default function CheckInPage({ params }: Props) {
+export default function CheckInPage({ params, searchParams }: Props) {
   return (
     <Suspense fallback={<p className="text-muted">Loading…</p>}>
-      <CheckIn params={params} />
+      <CheckIn params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function CheckIn({ params }: Props) {
+async function CheckIn({ params, searchParams }: Props) {
   const { id } = await params;
+  const { booking: bookingId } = await searchParams;
   const { active } = await requireActiveOutlet();
   if (!can(active.role, "vehicles.write") || !can(active.role, "jobs.write")) redirect(`/vehicles/${id}`);
   const vehicle = await getVehicle(id);
@@ -38,6 +39,19 @@ async function CheckIn({ params }: Props) {
     .in("status", ["draft", "estimate_sent", "in_progress", "on_hold", "awaiting_parts", "ready", "reopened", "outsourced"])
     .eq("source", "carage")
     .limit(1);
+
+  // Checking in a car booked from the DRVYN app: its request becomes the complaint.
+  let booking: { id: string; complaint: string } | null = null;
+  if (bookingId) {
+    const { data: b } = await supabase
+      .from("service_bookings")
+      .select("id, jobs, notes")
+      .eq("id", bookingId)
+      .eq("vehicle_id", vehicle.id)
+      .in("status", ["requested", "confirmed"])
+      .maybeSingle();
+    if (b) booking = { id: b.id, complaint: [...(b.jobs as string[]), b.notes].filter(Boolean).join("\n") };
+  }
 
   let whatsappOptIn = false;
   if (vehicle.customer_id) {
@@ -72,6 +86,7 @@ async function CheckIn({ params }: Props) {
         ownerName={vehicle.customers?.name ?? ""}
         lastOdometer={vehicle.odometer_km}
         whatsappOptIn={whatsappOptIn}
+        booking={booking}
       />
     </div>
   );
