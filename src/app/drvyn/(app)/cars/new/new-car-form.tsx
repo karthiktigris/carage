@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { Icon } from "@/components/icons";
 import { addCar, scanNewCar, type PrefillState } from "../actions";
 import { CarForm } from "../car-form";
@@ -23,7 +23,7 @@ export function NewCarForm({ makes }: { makes: Make[] }) {
     const fd = new FormData();
     for (const file of files) fd.append("file", file);
     e.target.value = "";
-    scanAction(fd);
+    startTransition(() => scanAction(fd));
   }
 
   return (

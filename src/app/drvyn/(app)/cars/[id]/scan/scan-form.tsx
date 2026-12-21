@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { SCAN_KINDS, SCAN_KIND_LABEL, type Proposal, type ScanKind } from "@/lib/drvyn/scan";
 import { formatDate } from "@/lib/format";
@@ -35,7 +35,7 @@ export function ScanForm({ carId, initialKind }: { carId: string; initialKind: S
     fd.set("kind", kind);
     for (const file of files) fd.append("file", file);
     e.target.value = "";
-    formAction(fd);
+    startTransition(() => formAction(fd));
   }
 
   const review = !busy && state.kind === kind ? state.review : undefined;

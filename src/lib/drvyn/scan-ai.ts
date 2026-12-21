@@ -84,9 +84,11 @@ async function readWithOpenAiCompatible(
       }),
       signal: AbortSignal.timeout(90_000),
     });
-  } catch {
+  } catch (error) {
+    console.error("scan: request to", cfg.url, "failed:", error);
     return { ok: false, error: "Scanning is having trouble right now. Try again shortly." };
   }
+  if (!res.ok) console.error("scan:", cfg.url, "answered", res.status, (await res.clone().text().catch(() => "")).slice(0, 300));
   if (res.status === 429) return { ok: false, error: "Lots of scans right now. Try again in a minute." };
   if (res.status === 401 || res.status === 403) return { ok: false, error: "Scanning isn't set up correctly yet. Type the details in under Update details." };
   if (res.status === 400 || res.status === 413) return { ok: false, error: "That file couldn't be read. Try a JPG photo under 4 MB." };
@@ -96,6 +98,7 @@ async function readWithOpenAiCompatible(
   const content = body?.choices?.[0]?.message?.content;
   const text = typeof content === "string" ? content : Array.isArray(content) ? content.map((c) => c?.text ?? "").join("") : "";
   const result = parseLooseScan(text);
+  if (!result) console.error("scan: no usable JSON in answer:", text.slice(0, 300));
   return result ? { ok: true, result } : { ok: false, error: UNREADABLE };
 }
 
