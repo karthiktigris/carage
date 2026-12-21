@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCar, requireOwner } from "@/lib/drvyn/data";
 import { parseConfirmed, reviewScan, SCAN_FIELDS, SCAN_KINDS, type ScanKind, type ScanReview } from "@/lib/drvyn/scan";
-import { readDocument, SCAN_IMAGE_TYPES, SCAN_MAX_BYTES, SCAN_MAX_FILES, type ScanFile } from "@/lib/drvyn/scan-ai";
+import { readDocument, scanFilesFrom } from "@/lib/drvyn/scan-ai";
 import { todayInIndia } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -17,20 +17,10 @@ export async function scanDocument(_prev: ScanState, fd: FormData): Promise<Scan
   if (!car) return { error: "This car is no longer in your garage." };
   const kind = String(fd.get("kind") ?? "") as ScanKind;
   if (!SCAN_KINDS.includes(kind)) return { error: "Choose what you're scanning." };
-  const picked = fd.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
-  if (picked.length === 0) return { kind, error: "Take a photo or choose a file." };
-  if (picked.length > SCAN_MAX_FILES) return { kind, error: `Send up to ${SCAN_MAX_FILES} photos at a time.` };
-  let total = 0;
-  const files: ScanFile[] = [];
-  for (const file of picked) {
-    const isPdf = file.type === "application/pdf";
-    if (!isPdf && !(SCAN_IMAGE_TYPES as readonly string[]).includes(file.type)) return { kind, error: "Use a photo (JPG or PNG) or a PDF." };
-    total += file.size;
-    if (total > SCAN_MAX_BYTES) return { kind, error: "That's over 4 MB. Try a photo instead of a scan, or a smaller PDF." };
-    files.push({ type: file.type, data: Buffer.from(await file.arrayBuffer()).toString("base64") });
-  }
+  const upload = await scanFilesFrom(fd);
+  if ("error" in upload) return { kind, error: upload.error };
 
-  const outcome = await readDocument(kind, files);
+  const outcome = await readDocument(kind, upload.files);
   if (!outcome.ok) return { kind, error: outcome.error };
 
   const review = reviewScan(

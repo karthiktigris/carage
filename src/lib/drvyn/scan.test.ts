@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanDate, parseConfirmed, reviewScan, type ScanCar, type ScanResult } from "./scan";
+import { cleanDate, parseConfirmed, reviewScan, type ScanCar, type ScanResult, prefillNewCar } from "./scan";
 
 const today = "2026-12-21";
 const car: ScanCar = {
@@ -85,5 +85,35 @@ describe("parseConfirmed", () => {
     expect(parseConfirmed("manufacture_year", "2019", today)).toBe(2019);
     expect(parseConfirmed("fuel_type", "steam", today)).toBeNull();
     expect(parseConfirmed("vin", "ma3ewde1s00123456", today)).toBe("MA3EWDE1S00123456");
+  });
+});
+
+describe("prefillNewCar", () => {
+  const makes = [
+    { id: "m1", name: "Maruti Suzuki" },
+    { id: "m2", name: "Hyundai" },
+    { id: "m3", name: "Tata" },
+  ];
+  const blank = {
+    document: "registration_certificate" as const,
+    registration_no: null, vin: null, make: null, model: null, fuel_type: null, manufacture_year: null,
+    registration_date: null, insurer: null, policy_number: null, insurance_expiry: null, puc_expiry: null,
+    battery_brand: null, battery_manufactured: null, battery_warranty_until: null, unclear: null,
+  };
+
+  it("fills the form from an RC and matches the make", () => {
+    const r = prefillNewCar(
+      { ...blank, registration_no: "TN 37 BC 9453", make: "MARUTI SUZUKI INDIA LTD", model: "SWIFT VXI", fuel_type: "petrol", manufacture_year: 2019 },
+      makes,
+      "2026-12-21",
+    );
+    expect(r.values).toEqual({ plate: "TN37BC9453", makeId: "m1", model: "SWIFT VXI", fuel: "petrol", year: "2019" });
+    expect(r.warnings).toEqual([]);
+  });
+
+  it("matches a make by its first word and skips bad values", () => {
+    const r = prefillNewCar({ ...blank, make: "Hyundai Motor India", vin: "ABC", insurance_expiry: "2027-02-30" }, makes, "2026-12-21");
+    expect(r.values).toEqual({ makeId: "m2" });
+    expect(r.warnings[0]).toMatch(/isn't a valid 17-character VIN/);
   });
 });

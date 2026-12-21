@@ -29,12 +29,28 @@ export function scanningEnabled(): boolean {
   return !!openAiConfig() || !!process.env.ANTHROPIC_API_KEY;
 }
 
-function askText(kind: ScanKind, pages: number) {
-  const what = `The owner says this is their ${SCAN_KIND_LABEL[kind].title}.`;
+/** The photos (or PDF) sent with a scan form, checked for type and size. */
+export async function scanFilesFrom(fd: FormData): Promise<{ files: ScanFile[] } | { error: string }> {
+  const picked = fd.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
+  if (picked.length === 0) return { error: "Take a photo or choose a file." };
+  if (picked.length > SCAN_MAX_FILES) return { error: `Send up to ${SCAN_MAX_FILES} photos at a time.` };
+  let total = 0;
+  const files: ScanFile[] = [];
+  for (const file of picked) {
+    if (file.type !== "application/pdf" && !(SCAN_IMAGE_TYPES as readonly string[]).includes(file.type)) return { error: "Use a photo (JPG or PNG) or a PDF." };
+    total += file.size;
+    if (total > SCAN_MAX_BYTES) return { error: "That's over 4 MB. Try a photo instead of a scan, or a smaller PDF." };
+    files.push({ type: file.type, data: Buffer.from(await file.arrayBuffer()).toString("base64") });
+  }
+  return { files };
+}
+
+function askText(kind: ScanKind | null, pages: number) {
+  const what = kind ? `The owner says this is their ${SCAN_KIND_LABEL[kind].title}.` : "The owner says this is their RC or insurance policy.";
   return pages > 1 ? `${what} These ${pages} images are pages or sides of it. Read it.` : `${what} Read it.`;
 }
 
-export async function readDocument(kind: ScanKind, files: ScanFile[]): Promise<ScanOutcome> {
+export async function readDocument(kind: ScanKind | null, files: ScanFile[]): Promise<ScanOutcome> {
   const compatible = openAiConfig();
   if (compatible) return readWithOpenAiCompatible(compatible, kind, files);
   if (process.env.ANTHROPIC_API_KEY) return readWithClaude(kind, files);
@@ -43,7 +59,7 @@ export async function readDocument(kind: ScanKind, files: ScanFile[]): Promise<S
 
 async function readWithOpenAiCompatible(
   cfg: { url: string; key: string; model: string },
-  kind: ScanKind,
+  kind: ScanKind | null,
   files: ScanFile[],
 ): Promise<ScanOutcome> {
   if (files.some((f) => !f.type.startsWith("image/"))) return { ok: false, error: "Send a photo of the page. If you have a PDF, choose it on this page and we'll turn it into photos." };
@@ -83,7 +99,7 @@ async function readWithOpenAiCompatible(
   return result ? { ok: true, result } : { ok: false, error: UNREADABLE };
 }
 
-async function readWithClaude(kind: ScanKind, files: ScanFile[]): Promise<ScanOutcome> {
+async function readWithClaude(kind: ScanKind | null, files: ScanFile[]): Promise<ScanOutcome> {
   const blocks = files.map((f) =>
     f.type === "application/pdf"
       ? ({ type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data } } as const)
